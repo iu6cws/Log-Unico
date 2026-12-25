@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><title>Log Unico</title>
+<style>
+:root{--bg:#e9eeec;--panel:#fbfcfb;--ink:#14232b;--mute:#566870;--line:#cbd5d2;--on:#0b6e69;--on-ink:#fff;--gap:#b8420c;--gap-bg:#fbe6da;--sel:#dcebe8;--off:#dfe6e4;--bad:#a81e2d;--field:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#10181c;--panel:#18232a;--ink:#e4ecea;--mute:#9aacb0;--line:#2c3b43;--on:#43bfb4;--on-ink:#08201e;--gap:#ff9a63;--gap-bg:#43271a;--sel:#1f3a3b;--off:#26343b;--bad:#ff8790;--field:#10181c;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;display:grid;grid-template-rows:auto 1fr;overflow:hidden;user-select:none;-webkit-user-select:none;cursor:default}
+button,input,select{font:inherit;color:inherit}
+button{white-space:nowrap;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 12px;font-weight:600}
+button:hover:not(:disabled){border-color:var(--on)}
+button:disabled{opacity:.45}
+button.main{background:var(--on);border-color:var(--on);color:var(--on-ink)}
+button.coffee{background:#ffdd57;border-color:#e0b92e;color:#3a2600}
+button.coffee:hover:not(:disabled){border-color:#8a6a00}
+button.text{background:none;border:0;padding:2px 0;color:var(--on);font-weight:500}
+button.text:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--on);outline-offset:2px}
+input,select{background:var(--field);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%;min-width:0}
+input[type=checkbox]{width:auto;margin:0}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+header{display:flex;align-items:center;gap:22px;padding:16px 20px 14px}
+.total{font-size:44px;line-height:1;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.sub b{display:block;font-size:15px}
+.sub span{color:var(--mute)}
+.grow{flex:1}
+header .act{display:flex;gap:8px}
+main{display:grid;grid-template-columns:262px minmax(0,1fr) 278px;gap:14px;padding:0 20px 20px;min-height:0}
+aside{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+h2{font-size:13px;margin:0;display:flex;justify-content:space-between;align-items:center;min-height:30px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+.card .top{display:flex;align-items:center;gap:8px}
+.card .name{font-weight:650;flex:1}
+.card .n{font-variant-numeric:tabular-nums;font-weight:600}
+.card .info{color:var(--mute);font-size:12px;margin-top:2px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.card .err{color:var(--bad)}
+.card .row{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}
+.tag{width:18px;height:18px;border-radius:4px;display:inline-grid;place-items:center;font-size:11px;font-weight:700;background:var(--on);color:var(--on-ink);flex:none}
+.tag.no{background:var(--off);color:var(--mute)}
+.tag.gap{background:var(--gap-bg);color:var(--gap);box-shadow:inset 0 0 0 1px var(--gap)}
+.big{font-size:26px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--gap)}
+.big.zero{color:var(--on)}
+section{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr auto;min-height:0;min-width:0}
+.tools{display:flex;gap:8px;padding-bottom:8px;min-height:38px}
+.tools input{flex:1;width:0}
+.tools select{width:auto;max-width:270px}
+.grid{background:var(--panel);border:1px solid var(--line);border-radius:9px 9px 0 0;border-bottom:0}
+.tr{display:grid;grid-template-columns:154px 92px 78px 50px 46px 54px 66px 78px 62px minmax(80px,1fr) minmax(70px,.9fr);align-items:center;height:28px;padding:0 10px;column-gap:6px}
+.tr>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.th{color:var(--mute);font-size:12px;height:30px;padding-right:22px}
+.body{background:var(--panel);border:1px solid var(--line);border-radius:0 0 9px 9px;overflow:auto;position:relative;min-height:0}
+.body .tr{position:absolute;left:0;right:0;border-top:1px solid color-mix(in srgb,var(--line) 55%,transparent);font-variant-numeric:tabular-nums;user-select:text;-webkit-user-select:text}
+.body .tr:hover{background:var(--sel)}
+.call{font-weight:700}
+.pres{display:flex;gap:3px}
+.empty{padding:48px 24px;text-align:center;color:var(--mute);max-width:440px;margin:auto}
+.foot{padding-top:8px;color:var(--mute);display:flex;justify-content:space-between;gap:12px;min-height:26px}
+progress{width:100%;height:6px;accent-color:var(--on)}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:0;width:min(640px,92vw);max-height:88vh;box-shadow:0 18px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(8,18,22,.45)}
+dialog form{padding:20px 22px;display:grid;gap:12px}
+dialog h3{margin:0;font-size:17px}
+#al{display:grid;gap:10px}
+#al:empty{display:none}
+#al label{display:flex;gap:9px;align-items:baseline}
+#al small{display:block;color:var(--mute);font-size:12px}
+dialog p{margin:0;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:12px 0 0;display:grid;grid-template-columns:170px 1fr;gap:8px 12px;align-items:center}
+legend{font-weight:650;padding:0 8px 0 0}
+fieldset .hint{grid-column:2;color:var(--mute);font-size:12px;margin-top:-4px}
+.btns{display:flex;justify-content:flex-end;gap:8px}
+#set .btns{position:sticky;bottom:0;background:var(--panel);padding:12px 0 18px;margin-bottom:-20px;border-top:1px solid var(--line)}
+.pair{display:flex;gap:8px}
+.drop{outline:3px dashed var(--on);outline-offset:-8px}
+@media (max-width:1500px){.tr{grid-template-columns:154px 92px 78px 42px 46px 46px 78px minmax(70px,1fr) minmax(60px,.8fr)}.c-f,.c-g{display:none}}
+@media (max-width:1240px){main{grid-template-columns:236px minmax(0,1fr) 260px}.tr{grid-template-columns:154px 88px 78px 42px 46px 42px minmax(74px,1fr)}.c-n,.c-p{display:none}}
+</style></head>
+<body>
+<header>
+ <div class="total" id="tot">0</div>
+ <div class="sub"><b>QSO nel log finale</b><span id="sub">Leggo i log di questo Mac</span><br><span id="fin"></span></div>
+ <div class="grow"></div>
+ <div class="act"><button class="coffee" id="bcof" title="Offri un caffè a IU6CWS su Ko-fi">☕ Buy me a Coffee</button><button id="bset">Impostazioni</button><button id="bfind">Apri cartella</button><button id="bexp">Aggiorna log finale</button><button class="main" id="bsync">Sincronizza</button></div>
+</header>
+<main>
+ <aside><h2>Leggi da <button class="text" id="ball">Leggi tutto</button></h2><div id="srcs" style="display:contents"></div></aside>
+ <section>
+  <div class="tools"><input id="q" type="search" placeholder="Cerca nominativo, nome, paese o locatore" aria-label="Cerca">
+   <select id="flt" aria-label="Mostra"></select><button id="bdup" hidden>Salva elenco doppioni</button></div>
+  <div class="grid"><div class="tr th"><span>Presente in</span><span>Nominativo</span><span>Data</span><span>UTC</span><span>Banda</span><span>Modo</span><span class="c-f">MHz</span><span>RST inv/ric</span><span class="c-g">Locatore</span><span class="c-n">Nome</span><span class="c-p">Paese</span></div></div>
+  <div class="body" id="body" tabindex="0" aria-label="Elenco QSO"></div>
+  <div class="foot"><span id="cnt"></span><span id="leg"></span></div>
+ </section>
+ <aside><h2>Manda a</h2><div id="dst" style="display:contents"></div></aside>
+</main>
+<dialog id="set"><form method="dialog" id="fset"></form></dialog>
+<dialog id="ask"><form method="dialog"><h3 id="at"></h3><p id="ap"></p><div id="al"></div><div class="btns" id="ab"></div></form></dialog>
+<input type="file" id="file" multiple hidden>
+<script>
+const T=new URLSearchParams(location.search).get('t'),$=i=>document.getElementById(i)
+const S=[['mldx','M','MacLoggerDX'],['wsjtx','W','WSJT-X'],['udp','U','UDP'],['file','F','File ADIF'],['qrz','Q','QRZ'],['lotw','L','LoTW'],['eqsl','e','eQSL']]
+const FL={mldx:1,qrz:2,lotw:4,dup:8,weak:16,chk:32,conf:64}
+const FILT=[['all','Tutti i QSO'],['mldx','Mancano in MacLoggerDX'],['qrz','Mancano in QRZ'],['lotw','Mancano in LoTW'],['dup','Doppioni in MacLoggerDX'],['weak','Nati da eQSL'],['chk','Vicini nel tempo, da controllare'],['conf','Confermati']]
+let st=null,rows=[],view=[],rev=-1,flt='all',lastJob=''
+const n=x=>(x||0).toLocaleString('it-IT',{useGrouping:'always'}),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+const when=t=>{const d=new Date(t*1e3),o=d.toDateString()==new Date().toDateString();return o?'oggi alle '+d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('it-IT')+' alle '+d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}
+async function api(p,body,raw){
+ const r=await fetch('/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Token':T},body:body===undefined?undefined:raw?body:JSON.stringify(body)})
+ if(!r.ok)throw Error('il motore non risponde')
+ const j=await r.json();if(j&&j.error)throw Error(j.error);return j}
+function ask(title,text,btns=[['Chiudi',null,1]]){
+ return new Promise(res=>{$('at').textContent=title;$('ap').textContent=text;$('al').innerHTML='';$('ab').innerHTML='';let v=null
+  btns.forEach(([l,val,main])=>{const b=document.createElement('button');b.type='button';b.textContent=l;if(main)b.className='main';b.onclick=()=>{v=val;$('ask').close()};$('ab').append(b)})
+  $('ask').onclose=()=>res(v);if($('ask').open)$('ask').close();$('ask').showModal()})}
+const guard=f=>async(...a)=>{try{await f(...a)}catch(e){await ask('Non riuscito',e.message)}finally{tick()}}
+let html={},syncing=false
+const isMc=h=>{const v=+String(h).split('.')[0];return v>=224&&v<=239}
+const x0=()=>st.settings
+function put(id,h){if(html[id]!==h){html[id]=h;$(id).innerHTML=h}}
+
+function drawSrc(){
+ const x=st.settings
+ put('srcs',S.map(([k,l,name])=>{const s=st.src[k];let info='',btn='Leggi'
+  if(s.err)info=`<div class="info err">${esc(s.err)}</div>`
+  else if(s.busy)info=`<div class="info">Lettura in corso${s.prog?': '+n(s.prog)+' QSO':''}</div>`
+  else if(k=='udp')info=st.udpErr?`<div class="info err">${esc(st.udpErr)}</div>`:`<div class="info">${st.udpOn?'In ascolto su '+(x.udpMulti?esc(x.udpAddr)+':'+x.udpPort+' (multicast)':'porta '+x.udpPort):'Ascolto spento'}${s.count?', ultimo '+when(s.at):''}</div>`
+  else if(!s.at)info=`<div class="info">${{wsjtx:'Nessun log trovato: indicalo in Impostazioni',file:'Trascina qui un file .adi',qrz:'Serve la chiave API',lotw:'Servono utente e password',eqsl:'Servono utente e password'}[k]&&!(k=='qrz'&&st.secrets.qrzKey||k=='lotw'&&st.secrets.lotwPass||k=='eqsl'&&st.secrets.eqslPass)?{wsjtx:'Nessun log trovato: indicalo in Impostazioni',file:'Trascina qui un file .adi',qrz:'Serve la chiave API',lotw:'Servono utente e password',eqsl:'Servono utente e password'}[k]:'Non ancora letto'}</div>`
+  else info=`<div class="info">Letto ${when(s.at)}${s.bad?', '+n(s.bad)+' record incompleti saltati':''}</div>`
+  if(k=='file'&&st.imports.length)info+=st.imports.map(f=>`<div class="info">${esc(f)} <button class="text" data-un="${esc(f)}" title="Togli questo file dal log unico">Togli</button></div>`).join('')
+  const need={qrz:!st.secrets.qrzKey,lotw:!st.secrets.lotwPass||!x.lotwUser,eqsl:!st.secrets.eqslPass||!x.eqslUser}[k]
+  const b=k=='udp'?'':k=='file'?`<button class="text" data-add>Aggiungi</button>`:need?`<button class="text" data-set>Collega</button>`:`<button class="text" data-read="${k}" ${s.busy?'disabled':''}>Leggi</button>`
+  return `<div class="card"><div class="top"><span class="tag ${s.count?'':'no'}">${l}</span><span class="name">${name}</span><span class="n">${s.count?n(s.count):''}</span>${b}</div>${info}</div>`}).join(''))}
+
+function jobBox(d){const j=st.job;if(!j||j.dest!=d)return ''
+ if(j.busy)return `<div class="info" role="status">${esc(j.msg)}${j.total?': '+n(j.done)+' di '+n(j.total):''}</div><progress ${j.total&&d!='lotw'?`max="${j.total}" value="${j.done}"`:''}></progress><div class="row"><button data-stop>Ferma</button></div>`
+ return `<div class="info ${j.good?'':'err'}" role="status">${esc(j.msg)}</div>${j.errs.length?`<button class="text" data-errs>Vedi errori</button>`:''}`}
+function drawDst(){
+ const x=st.settings,busy=st.job&&st.job.busy
+ const running=d=>st.job&&st.job.busy&&st.job.dest==d,on=d=>running(d)||running(d+"+")
+ const fixRow=(d,why)=>{const f=st.fix[d]||0;return f?`<div class="info" style="margin-top:8px">${n(f)} QSO con dati da completare${why||""}</div><button class="text" data-fix="${d}+" ${busy||why?"disabled":""}>Completa i dati</button>`:""}
+ const box=(d,name,extra,fx)=>{const m=st.missing[d]
+  return `<div class="card"><div class="top"><span class="name">${name}</span></div><div class="big ${m?'':'zero'}">${n(m)}</div><div class="info">${m==1?'QSO manca':'QSO mancano'}${extra||''}</div>${on(d)?'':`<div class="row"><button class="main" data-send="${d}" ${busy||!m?'disabled':''}>Manda</button><button data-one="${d}" ${busy||!m?'disabled':''} title="Manda solo il QSO più recente, per provare">Prova con 1</button><button class="text" data-miss="${d}" ${m?'':'disabled'}>Solo file</button></div>${fx||''}`}${jobBox(d)}${jobBox(d+'+')}</div>`}
+ const fm={wsjtx5:'WSJT-X, QSO Logged',wsjtx12:'WSJT-X, Logged ADIF',adif:'testo ADIF'}[x.outFormat]
+ put('dst',box('mldx','MacLoggerDX','',fixRow('mldx',st.mldxOpen?'. Per completarli chiudi MacLoggerDX':''))+box('qrz','QRZ',st.src.qrz.at?'':'. Stima: leggi QRZ prima di mandare',fixRow('qrz'))+box('lotw','LoTW',st.src.lotw.at?'':'. Stima dalle note di MacLoggerDX: leggi LoTW per il numero esatto')+
+ (st.logFiles.length?`<div class="card"><div class="top"><span class="name">File di log</span></div><div class="info">${st.logFiles.map(f=>esc(f.split('/').pop())).join(', ')}</div>${running('files')?'':`<div class="row"><button data-fix="files" ${busy?'disabled':''}>Aggiungi i dati mancanti</button></div>`}${jobBox('files')}</div>`:'')+
+ `<div class="card"><div class="top"><span class="name">UDP</span></div><div class="info">${esc(x.outHost)}:${x.outPort}${isMc(x.outHost)?' (multicast)':''}, formato ${fm}. Manda i QSO mostrati ora nell'elenco.</div>${st.job&&st.job.busy&&st.job.dest=='udp'?'':`<div class="row"><button class="main" data-udp ${busy||!view.length?'disabled':''}>Manda ${n(view.length)}</button><button data-udp1 ${busy||!view.length?'disabled':''}>Prova con 1</button></div>`}${jobBox('udp')}</div>`)}
+
+function drawHead(){
+ $('tot').textContent=n(st.total)
+ $('sub').textContent=st.raw?`da ${n(st.raw)} record letti${st.dups?`, ${n(st.dups)} QSO con copie doppie in MacLoggerDX`:''}`:'Leggi una sorgente per cominciare'
+ const f=st.final;$('fin').textContent=f.msg||(f.at?'Aggiornato '+when(f.at)+(x0().autoSync?', si aggiorna da solo':''):x0().autoSync?'Il file si crea da solo tra poco':'')
+ $('fin').style.color=f.msg?'var(--bad)':''
+ const c={all:st.total,mldx:st.missing.mldx,qrz:st.missing.qrz,lotw:st.missing.lotw,dup:st.dups}
+ if(!$('flt').options.length)$('flt').innerHTML=FILT.map(f=>`<option value="${f[0]}"></option>`).join('')
+ FILT.forEach((f,i)=>{const t=f[1]+(c[f[0]]!==undefined?' ('+n(c[f[0]])+')':'');if($('flt').options[i].textContent!=t)$('flt').options[i].textContent=t})
+ $('bexp').disabled=!st.total;$('bsync').disabled=syncing||!!(st.job&&st.job.busy);$('bdup').hidden=flt!='dup'||!st.dups}
+
+function filter(){
+ const q=$('q').value.trim().toUpperCase(),b=FL[flt]
+ view=rows.filter(r=>(!b||r[12]&b)&&(!q||r[0].includes(q)||(r[9]+' '+r[10]+' '+r[8]).toUpperCase().includes(q)))
+ $('body').scrollTop=0;drawRows()
+ $('cnt').textContent=view.length==1?'1 QSO mostrato':n(view.length)+' QSO mostrati';if(st)drawDst()}
+const H=28
+function drawRows(){
+ const b=$('body')
+ if(!view.length){b.innerHTML=`<div class="empty">${rows.length?'Nessun QSO corrisponde a questa ricerca.':'Qui compariranno i QSO uniti da tutte le sorgenti. Leggi una sorgente a sinistra o trascina un file .adi nella finestra.'}</div>`;return}
+ const a=Math.max(0,Math.floor(b.scrollTop/H)-8),z=Math.min(view.length,a+Math.ceil(b.clientHeight/H)+18);let h=`<div style="height:${view.length*H}px"></div>`
+ for(let i=a;i<z;i++){const r=view[i],d=r[1]
+  const p=S.map(([k,l,nm],x)=>{const has=r[11]>>x&1,gap=!has&&FL[k]&&k!='dup'&&r[12]&FL[k];return `<span class="tag ${has?'':gap?'gap':'no'}" title="${nm}: ${has?'presente':gap?'manca':'non trovato'}">${l}</span>`}).join('')
+  h+=`<div class="tr" style="top:${i*H}px"><span class="pres">${p}</span><span class="mono call">${esc(r[0])}</span><span>${d.slice(6)}/${d.slice(4,6)}/${d.slice(0,4)}</span><span>${r[2].slice(0,2)}:${r[2].slice(2,4)}</span><span>${esc(r[3])}</span><span>${esc(r[4])}</span><span class="c-f">${esc(r[5]).slice(0,8)}</span><span>${esc(r[6]||'?')} / ${esc(r[7]||'?')}</span><span class="c-g">${esc(r[8])}</span><span class="c-n" title="${esc(r[9])}">${esc(r[9])}</span><span class="c-p" title="${esc(r[10])}">${esc(r[10])}</span></div>`}
+ b.innerHTML=h}
+
+let ticking=false
+async function tick(){if(ticking)return;ticking=true
+ try{st=await api('state');drawHead();drawSrc();drawDst()
+  if(st.rev!=rev){const r=await api('qsos');rev=r.rev;rows=r.rows;const t=$('body').scrollTop;filter();$('body').scrollTop=t;drawRows()}
+ }catch(e){$('sub').textContent='Il motore si è fermato: chiudi e riapri Log Unico'}finally{ticking=false}}
+
+async function send(dest,limit){
+ const x=st.settings,name={mldx:'MacLoggerDX',qrz:'QRZ',lotw:'LoTW',udp:'UDP'}[dest]
+ const c=dest=='udp'?view.length:st.missing[dest],k=limit?1:c
+ const why={mldx:'I QSO vengono aggiunti al log di MacLoggerDX uno alla volta. Se in MacLoggerDX è attivo il caricamento automatico, potrebbe mandarli anche a Club Log, QRZ, eQSL e LoTW. Fai prima una copia del log.',
+  qrz:'I QSO vengono aggiunti al tuo logbook su QRZ. Quelli già presenti non vengono modificati.',
+  lotw:'TQSL firma i QSO con la posizione "'+(x.station||'da scegliere')+'" e li carica. Un QSO caricato su LoTW non si può più cancellare.',
+  udp:'Pacchetti verso '+x.outHost+':'+x.outPort+'. Chi riceve potrebbe registrare di nuovo i QSO che ha già.'+(x.outPort==2237?' Sulla porta 2237 di solito ascolta MacLoggerDX'+(isMc(x.outHost)?', e in multicast ricevono tutti i programmi del gruppo':'')+': i QSO già nel suo log diventerebbero doppioni. Per MacLoggerDX usa il suo riquadro, che manda solo quelli mancanti.':'')}[dest]
+ if(!await ask(k==1?`Mandare 1 QSO a ${name}?`:`Mandare ${n(k)} QSO a ${name}?`,why,[['Annulla',false],[k==1?'Manda 1 QSO':`Manda ${n(k)} QSO`,true,1]]))return
+ await api('send',{Dest:dest,Limit:limit||0,Keys:dest=='udp'?(limit?view.slice(0,1):view).map(r=>r[13]):[]})}
+
+const WHY={'mldx+':'Riempie solo le caselle vuote nel log di MacLoggerDX e aggiunge le conferme LoTW ed eQSL che mancano. Prima salva una copia del log.',
+ 'qrz+':'Riscrive su QRZ solo i QSO non ancora confermati, con i loro stessi dati più quelli mancanti.',
+ files:'Aggiunge ai file di log i QSO e i dati che mancano. I record esistenti restano come sono e prima viene salvata una copia. Chiudi i programmi che usano questi file.'}
+async function fixDest(d){
+ const t={'mldx+':'Completare i dati in MacLoggerDX?','qrz+':'Completare i dati su QRZ?',files:'Aggiornare i file di log?'}[d]
+ if(await ask(t,WHY[d],[['Annulla',false],['Completa',true,1]]))await api('send',{Dest:d,Limit:0,Keys:[]})}
+const sleep=t=>new Promise(r=>setTimeout(r,t))
+async function idle(){do{await sleep(700);st=await api('state')}while(Object.values(st.src).some(s=>s.busy)||(st.job&&st.job.busy))}
+async function syncAll(){
+ syncing=true;$('bsync').textContent='Leggo le sorgenti'
+ try{
+  await api('read',{Src:sources()});await idle()
+  await api('export',{});await tick();while(ticking)await sleep(50)
+  const m=st.missing,f=st.fix,q=k=>k==1?'1 QSO mancante':n(k)+' QSO mancanti',c=k=>n(k)+' QSO con dati da completare',it=[]
+  if(m.mldx)it.push(['mldx','MacLoggerDX: '+q(m.mldx),st.mldxOpen?'':'Apri MacLoggerDX per aggiungerli',1])
+  if(f.mldx)it.push(['mldx+','MacLoggerDX: '+c(f.mldx),st.mldxOpen?'Chiudi MacLoggerDX per completarli':'',1])
+  if(m.qrz)it.push(['qrz','QRZ: '+q(m.qrz),!st.secrets.qrzKey?'Collega QRZ in Impostazioni':st.src.qrz.at?'':'QRZ non è stato letto',1])
+  if(f.qrz)it.push(['qrz+','QRZ: '+c(f.qrz),st.secrets.qrzKey?'':'Collega QRZ in Impostazioni',0])
+  if(m.lotw)it.push(['lotw','LoTW: '+q(m.lotw),!st.src.lotw.at?'Collega e leggi LoTW, per non rimandare QSO già caricati':!st.settings.station||!st.tqsl?'Scegli la Station Location in Impostazioni':'',0])
+  if(st.logFiles.length)it.push(['files','File di log: aggiungi QSO e dati mancanti','',0])
+  const bad=S.filter(s=>st.src[s[0]].err&&sources().includes(s[0])).map(s=>s[2])
+  const note=bad.length?'Non letti: '+bad.join(', ')+'. ':''
+  if(!it.length){await ask('Tutto sincronizzato',note+'Il log finale ha '+n(st.final.count)+' QSO e agli altri log non manca niente.');return}
+  $('bsync').textContent='Sincronizza'
+  const p=ask('Riportare i dati mancanti negli altri log?',note+'Il log finale è aggiornato: '+n(st.final.count)+' QSO. Scegli dove aggiungere quello che manca. Un QSO caricato su LoTW non si può più cancellare.',[['Non ora',false],['Sincronizza',true,1]])
+  $('al').innerHTML=it.map(([d,l,no,on])=>`<label><input type="checkbox" value="${d}" ${no?'disabled':on?'checked':''}> <span>${esc(l)}${no?`<small>${esc(no)}</small>`:''}</span></label>`).join('')
+  const pick=()=>[...$('al').querySelectorAll('input:checked')].map(i=>i.value);let go=pick();$('al').onchange=()=>go=pick()
+  if(!await p||!go.length)return
+  const res=[]
+  for(const d of go){$('bsync').textContent='Sincronizzo';await api('send',{Dest:d,Limit:0,Keys:[]});await idle();res.push({mldx:'MacLoggerDX','mldx+':'MacLoggerDX',qrz:'QRZ','qrz+':'QRZ',lotw:'LoTW',files:'File'}[d]+': '+st.job.msg);if(!st.job.good||st.job.msg.startsWith('Fermato'))break}
+  await api('export',{});await ask('Sincronizzazione finita',res.join('. '))
+ }finally{syncing=false;$('bsync').textContent='Sincronizza'}}
+function openSet(){
+ const x=st.settings,e=(k,v,a='')=>`<input name="${k}" value="${esc(v)}" ${a}>`,
+ sec=(k,l)=>`<input name="${k}" type="password" autocomplete="off" aria-label="${l}" placeholder="${st.secrets[k]?'Salvata nel Portachiavi. Scrivi per cambiarla':''}">`
+ const sts=st.stations.slice();if(x.station&&!sts.includes(x.station))sts.push(x.station)
+ $('fset').innerHTML=`<h3>Impostazioni</h3>
+ <fieldset><legend>Log su questo Mac</legend>
+ <label>Log di MacLoggerDX</label>${e('mldxPath',x.mldxPath)}<label>Log di WSJT-X</label>${e('wsjtxPath',x.wsjtxPath,'placeholder="Automatico"')}
+ <div class="hint">${st.wsjtxFound.length?'Trovati: '+st.wsjtxFound.map(esc).join(', '):'Nessun log trovato in automatico. Per Aurora o altri programmi scrivi qui il percorso del file .adi.'}</div>
+ <label>Altri file .adi</label>${e('files',x.files?x.files.join('; '):'','placeholder="Percorsi separati da ;"')}<div class="hint">Questi file vengono riletti ogni volta.</div></fieldset>
+ <fieldset><legend>QRZ</legend><label>Chiave API del logbook</label>${sec('qrzKey','Chiave API QRZ')}<div class="hint">QRZ.com › Logbook › Settings › API Access Key. Serve l'abbonamento XML.</div></fieldset>
+ <fieldset><legend>LoTW</legend><label>Utente</label>${e('lotwUser',x.lotwUser)}<label>Password</label>${sec('lotwPass','Password LoTW')}
+ <label>Station Location</label><select name="station"><option value="">Scegli</option>${sts.map(s=>`<option ${s==x.station?'selected':''}>${esc(s)}</option>`).join('')}</select>
+ <label>TQSL</label>${e('tqsl',x.tqsl,`placeholder="${st.tqsl?'Trovato in automatico':'Non trovato: scrivi il percorso'}"`)}</fieldset>
+ <fieldset><legend>eQSL</legend><label>Utente</label>${e('eqslUser',x.eqslUser)}<label>Password</label>${sec('eqslPass','Password eQSL')}<label>QTH Nickname</label>${e('eqslNick',x.eqslNick,'placeholder="Solo se ne hai più di uno"')}
+ <span></span><label><input type="checkbox" name="includeEqsl" ${x.includeEqsl?'checked':''}> Metti nel log finale anche i QSO trovati solo su eQSL</label></fieldset>
+ <fieldset><legend>UDP in arrivo</legend><span></span><label><input type="checkbox" name="udpOn" ${x.udpOn?'checked':''}> Ascolta i QSO nuovi</label><span></span><label><input type="checkbox" name="udpMulti" ${x.udpMulti?'checked':''}> Multicast, condiviso con altri programmi</label>
+ <label>Gruppo multicast</label>${e('udpAddr',x.udpAddr||'224.0.0.1')}<label>Porta</label>${e('udpPort',x.udpPort,'type="number"')}
+ <div class="hint">Metti lo stesso indirizzo e la stessa porta del programma che trasmette, di solito 224.0.0.1 e 2237. Senza multicast un solo programma alla volta può ricevere su una porta.</div></fieldset>
+ <fieldset><legend>UDP in uscita</legend><label>Indirizzo e porta</label><div class="pair">${e('outHost',x.outHost)}${e('outPort',x.outPort,'type="number" style="width:100px"')}</div><div class="hint">127.0.0.1 per un programma su questo Mac, 224.0.0.1 per tutti quelli del gruppo multicast.</div>
+ <label>Formato</label><select name="outFormat">${[['wsjtx5','WSJT-X, QSO Logged (MacLoggerDX)'],['wsjtx12','WSJT-X, Logged ADIF'],['adif','Testo ADIF']].map(o=>`<option value="${o[0]}" ${o[0]==x.outFormat?'selected':''}>${o[1]}</option>`).join('')}</select>
+ <label>Pausa tra i QSO (ms)</label>${e('outMs',x.outMs,'type="number"')}</fieldset>
+ <fieldset><legend>Log finale</legend><span></span><label><input type="checkbox" name="autoSync" ${x.autoSync?'checked':''}> Aggiornalo da solo quando cambia un log</label><label>Rileggi i siti ogni (ore)</label>${e('webHours',x.webHours,'type="number" min="0"')}<div class="hint">QRZ, LoTW ed eQSL. Con 0 si leggono solo a mano.</div><label>Stesso QSO entro (minuti)</label>${e('tolerance',x.tolerance,'type="number" min="1" max="30"')}<div class="hint">Con lo stesso nominativo, banda e modo. Per eQSL si usano 30 minuti, perché l'ora la scrive il corrispondente.</div><label>Cartella</label>${e('outDir',x.outDir)}</fieldset>
+ <div class="btns"><button type="button" id="sx">Annulla</button><button type="button" class="main" id="ss">Salva</button></div>`
+ $('fset').querySelectorAll('fieldset>label').forEach(l=>{const f=l.nextElementSibling;if(!l.querySelector('input')&&f&&f.name)f.setAttribute('aria-label',l.textContent)})
+ $('sx').onclick=()=>$('set').close()
+ $('ss').onclick=guard(async()=>{const f=$('fset').elements,s={...x}
+  for(const k of ['mldxPath','wsjtxPath','lotwUser','eqslUser','eqslNick','station','tqsl','udpAddr','outHost','outFormat','outDir'])s[k]=f[k].value.trim()
+  for(const k of ['udpPort','outPort','outMs','tolerance','webHours'])s[k]=parseInt(f[k].value)||0
+  for(const k of ['udpOn','includeEqsl','autoSync','udpMulti'])s[k]=f[k].checked
+  s.files=f.files.value.split(';').map(v=>v.trim()).filter(Boolean)
+  const c={};for(const k of ['qrzKey','lotwPass','eqslPass'])if(f[k].value)c[k]=f[k].value
+  await api('settings',{Settings:s,Secrets:c});$('set').close()})
+ $('set').showModal()}
+
+const addFiles=guard(async list=>{let t=0;for(const f of list)t+=(await api('import?name='+encodeURIComponent(f.name),f,true)).n;if(list.length)await ask('File aggiunto',n(t)+' QSO letti e uniti al log.')})
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset
+ if(d.read)guard(()=>api('read',{Src:[d.read]}))()
+ else if('add' in d){const w=window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.scegli;w?w.postMessage(''):$('file').click()}
+ else if('set' in d)openSet()
+ else if(d.un)guard(()=>api('unimport',{Name:d.un}))()
+ else if(d.send)guard(()=>send(d.send))()
+ else if(d.one)guard(()=>send(d.one,1))()
+ else if('udp' in d)guard(()=>send('udp'))()
+ else if('udp1' in d)guard(()=>send('udp',1))()
+ else if('stop' in d)guard(()=>api('stop',{}))()
+ else if('errs' in d)ask('Errori',st.job.errs.join(' · '))
+ else if(d.fix)guard(()=>fixDest(d.fix))()
+ else if(d.miss)guard(async()=>{const r=await api('missing?dest='+d.miss,{});await ask('File creato',n(r.n)+' QSO in '+r.path)})()})
+$('bset').onclick=()=>st&&openSet()
+const sources=()=>S.map(s=>s[0]).filter(k=>({qrz:st.secrets.qrzKey,lotw:st.secrets.lotwPass,eqsl:st.secrets.eqslPass})[k]!==false)
+$('ball').onclick=guard(()=>api('read',{Src:sources()}))
+$('bsync').onclick=guard(syncAll)
+$('bexp').onclick=guard(async()=>{const r=await api('export',{});if(await ask('Log finale aggiornato',n(r.n)+' QSO in '+r.path,[['Chiudi',false],['Mostra nel Finder',true,1]]))await api('reveal',{})})
+$('bcof').onclick=guard(()=>api('coffee',{}))
+$('bfind').onclick=guard(()=>api('reveal',{}))
+$('bdup').onclick=guard(async()=>{const r=await api('dups',{});await ask('Elenco salvato',n(r.n)+' QSO con copie doppie in '+r.path)})
+$('file').onchange=e=>{addFiles([...e.target.files]);e.target.value=''}
+$('q').oninput=filter;$('flt').onchange=e=>{flt=e.target.value;filter();drawHead()}
+$('body').onscroll=()=>requestAnimationFrame(drawRows);addEventListener('resize',drawRows)
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drop')})
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')})
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drop');if(e.dataTransfer.files.length)addFiles([...e.dataTransfer.files])})
+window.addPaths=guard(async p=>{const r=await api('importpath',{Paths:p});await ask('File aggiunto',n(r.n)+' QSO letti e uniti al log.')})
+window.openCoffee=()=>$('bcof').click();window.openSettings=()=>st&&!$('set').open&&openSet();window.exportADI=()=>$('bexp').click();window.syncNow=()=>$('bsync').click();window.readAll=()=>$('ball').click()
+$('leg').innerHTML='<span class="tag" style="display:inline-grid">M</span> presente &nbsp; <span class="tag gap" style="display:inline-grid">Q</span> manca'
+tick();setInterval(tick,1000)
+</script></body></html>
