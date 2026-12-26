@@ -14,7 +14,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -216,17 +215,6 @@ func reportKind(b []byte) string {
 		return "lotw"
 	}
 	return ""
-}
-
-func wsjtxCandidates() []string {
-	h, _ := os.UserHomeDir()
-	out := []string{}
-	for _, pat := range []string{"WSJT-X*/wsjtx_log.adi", "JTDX*/wsjtx_log.adi", "MSHV*/*.adi", "JS8Call/js8call_log.adi", "Aurora*/*.adi"} {
-		m, _ := filepath.Glob(filepath.Join(h, "Library/Application Support", pat))
-		out = append(out, m...)
-	}
-	sort.Strings(out)
-	return out
 }
 
 // ---------- rete ----------

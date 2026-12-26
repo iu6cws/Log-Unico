@@ -1,20 +1,15 @@
 package main
 
 import (
-	"encoding/base64"
 	"encoding/json"
-	"errors"
-	"os/exec"
-	"runtime"
-	"strings"
 	"sync"
 )
 
-// Le password stanno nel Portachiavi di macOS, mai su file.
-const kcService = "it.iu6cws.LogUnico"
-
+// secretStore tiene chiavi e password. Dove finiscono lo decide il sistema:
+// Portachiavi su Mac, file cifrato con DPAPI su Windows (vedi platform_*.go).
 type secretStore struct {
 	mu     sync.Mutex
+	dir    string
 	loaded bool
 	m      map[string]string
 }
@@ -25,14 +20,7 @@ func (s *secretStore) load() {
 	}
 	s.loaded = true
 	s.m = map[string]string{}
-	if runtime.GOOS != "darwin" {
-		return
-	}
-	b, err := exec.Command("/usr/bin/security", "find-generic-password", "-s", kcService, "-a", "secrets", "-w").Output()
-	if err != nil {
-		return
-	}
-	if raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(b))); err == nil {
+	if raw, err := secretRead(s.dir); err == nil {
 		json.Unmarshal(raw, &s.m)
 	}
 }
@@ -55,15 +43,6 @@ func (s *secretStore) set(kv map[string]string) error {
 			s.m[k] = v
 		}
 	}
-	if runtime.GOOS != "darwin" {
-		return nil
-	}
 	raw, _ := json.Marshal(s.m)
-	// Comando passato da stdin: la password non compare nell'elenco dei processi.
-	cmd := exec.Command("/usr/bin/security", "-i")
-	cmd.Stdin = strings.NewReader("add-generic-password -U -s " + kcService + " -a secrets -w " + base64.StdEncoding.EncodeToString(raw) + "\n")
-	if err := cmd.Run(); err != nil {
-		return errors.New("non riesco a scrivere nel Portachiavi")
-	}
-	return nil
+	return secretWrite(s.dir, raw)
 }

@@ -1,0 +1,19 @@
+LOG UNICO per Windows 10/11 (64 bit) - IU6CWS
+
+1. Estrai tutta la cartella dallo zip.
+2. Apri "Log Unico.exe". La finestra usa Microsoft Edge (o Chrome).
+3. Se compare SmartScreen: "Ulteriori informazioni", poi "Esegui comunque".
+4. Se il firewall lo chiede, consenti le reti private: serve per l'UDP.
+5. In Impostazioni inserisci chiave QRZ, utenti e password.
+   Per mandare i QSO a LoTW serve TQSL installato.
+
+Il log finale: Documenti\Log Unico\LogUnico.adi
+I dati di lavoro: %LOCALAPPDATA%\LogUnico
+
+Prima della prima sincronizzazione fai una copia dei tuoi log.
+Un QSO caricato su LoTW non si puo' cancellare.
+
+ENGLISH: unzip, open "Log Unico.exe". Interface in Italian.
+Guide: https://github.com/iu6cws/Log-Unico
+
+73 de IU6CWS - https://www.qrz.com/db/IU6CWS

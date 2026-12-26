@@ -1,0 +1,6 @@
+*.sh text eol=lf
+*.go text eol=lf
+engine/web/*.html text eol=lf
+Risorse/LEGGIMI-Windows.txt -text
+*.syso binary
+*.ico binary

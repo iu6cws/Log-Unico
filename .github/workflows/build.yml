@@ -1,0 +1,69 @@
+name: Build and test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: engine/go.mod
+          cache-dependency-path: engine/go.sum
+      - run: go vet . && go test -v .
+        working-directory: engine
+      - run: bash compila-windows.sh
+      - name: Open the app and take a screenshot
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem build -Recurse -Filter "Log Unico.exe")[0].FullName
+          Start-Process $exe
+          Start-Sleep 20
+          $u = (Get-Content "$env:LOCALAPPDATA\LogUnico\istanza.url").Trim()
+          $t = $u.Split("=")[1]; $b = $u.Split("?")[0]
+          $s = Invoke-RestMethod "$($b)api/state" -Headers @{ "X-Token" = $t }
+          "os=$($s.os) version=$($s.version) udp=$($s.udpOn) $($s.udpErr) out=$($s.settings.outDir)"
+          $w = Get-Process | Where-Object { $_.MainWindowTitle -like "*Log Unico*" }
+          $w | Format-Table Name, MainWindowTitle
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $r = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $r.Width, $r.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+          $bmp.Save("$pwd\build\windows.png")
+          if (-not $w -or $s.os -ne "windows" -or -not $s.udpOn) { throw "the app did not open correctly" }
+          $w | ForEach-Object { $_.CloseMainWindow() | Out-Null }
+          Start-Sleep 15
+          if (Get-Process "Log Unico" -ErrorAction SilentlyContinue) { throw "still running after closing the window" }
+          "closed correctly"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows
+          path: |
+            build/*.zip
+            build/windows.png
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: engine/go.mod
+          cache-dependency-path: engine/go.sum
+      - run: go vet . && go test -v .
+        working-directory: engine
+      - run: |
+          bash compila.sh
+          codesign --verify --deep --strict "build/Log Unico.app"
+          V=$(sed -n 's/^const appVersion = "\(.*\)"/\1/p' engine/main.go)
+          ditto -c -k --norsrc --keepParent "build/Log Unico.app" "build/LogUnico-$V-macOS-arm64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: build/*.zip

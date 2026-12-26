@@ -145,7 +145,7 @@ func (a *app) logFiles() []string {
 	if a.set.WSJTXPath != "" {
 		paths = append(paths, a.set.WSJTXPath)
 	} else {
-		paths = append(paths, wsjtxCandidates()...)
+		paths = append(paths, logCandidates()...)
 	}
 	paths = append(paths, a.set.Files...)
 	own := filepath.Join(expand(a.set.OutDir), finalName)
@@ -163,7 +163,7 @@ func (a *app) localStamps() map[string]string {
 	defer a.mu.Unlock()
 	w := []string{a.set.WSJTXPath}
 	if a.set.WSJTXPath == "" {
-		w = wsjtxCandidates()
+		w = logCandidates()
 	}
 	return map[string]string{"mldx": stamp(a.set.MLDXPath), "wsjtx": stamp(w...), "file": stamp(a.set.Files...)}
 }

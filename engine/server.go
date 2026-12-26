@@ -11,9 +11,7 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -46,8 +44,8 @@ type Settings struct {
 }
 
 func defaults() Settings {
-	return Settings{MLDXPath: "~/Documents/MLDX_Logs/MacLoggerDX.sql", UDPOn: true, UDPMulti: true, UDPAddr: defGroup, UDPPort: defPort, OutHost: "127.0.0.1", OutPort: 2237,
-		OutFormat: "wsjtx5", OutMs: 250, OutDir: "~/Documents/Log Unico", Tolerance: 5, IncludeEQSL: true, AutoSync: true, WebHours: 12}
+	return Settings{MLDXPath: defaultMLDX(), UDPOn: true, UDPMulti: true, UDPAddr: defGroup, UDPPort: defPort, OutHost: "127.0.0.1", OutPort: 2237,
+		OutFormat: "wsjtx5", OutMs: 250, OutDir: defaultOutDir(), Tolerance: 5, IncludeEQSL: true, AutoSync: true, WebHours: 12}
 }
 
 type srcState struct {
@@ -95,12 +93,15 @@ type app struct {
 	lastADI string
 	final   finalState
 	fix     map[string]int // QSO con dati da completare, per destinazione
-	open    bool           // MacLoggerDX è aperto
+	hits    atomic.Int64   // richieste della finestra: se finiscono, la finestra è chiusa
+	bye     atomic.Bool
+	open    bool // MacLoggerDX è aperto
 	openAt  time.Time
 }
 
 func newApp(dir string) *app {
 	a := &app{dir: dir, set: defaults(), src: map[string]*srcState{}, sent: map[string]map[string]bool{"lotw": {}}}
+	a.sec.dir = dir
 	for _, s := range srcOrder {
 		a.src[s] = &srcState{}
 	}
@@ -223,11 +224,15 @@ func (a *app) read(s string) {
 	}
 	switch s {
 	case "mldx":
+		if set.MLDXPath == "" { // non usato, per esempio su Windows
+			now = 0
+			break
+		}
 		f, err = readMLDX(set.MLDXPath)
 	case "wsjtx":
 		paths := []string{set.WSJTXPath}
 		if set.WSJTXPath == "" {
-			paths = wsjtxCandidates()
+			paths = logCandidates()
 		}
 		if len(paths) == 0 {
 			now = 0
@@ -675,7 +680,7 @@ func (a *app) run(ctx context.Context, j *job, set Settings, tq string, limit in
 			_, err := c.Write(udpPacket(set.OutFormat, it.f))
 			e := ""
 			if err != nil {
-				e = it.f["call"] + ": pacchetto non partito"
+				e = it.f["call"] + ": pacchetto non partito (" + err.Error() + ")"
 			}
 			if step(err == nil, false, e) {
 				stopped = true
@@ -796,7 +801,7 @@ func (a *app) addQRZ(fs []Fields) {
 	a.rebuildLocked()
 }
 
-// ---------- HTTP (solo su questo Mac, con chiave casuale a ogni avvio) ----------
+// ---------- HTTP (solo su questo computer, con chiave casuale a ogni avvio) ----------
 
 func (a *app) handler() http.Handler {
 	mux := http.NewServeMux()
@@ -906,6 +911,7 @@ func (a *app) handler() http.Handler {
 		}
 		return nil, a.send(q.Dest, q.Limit, q.Keys)
 	})
+	post("/api/bye", func(r *http.Request) (any, error) { return nil, nil })
 	post("/api/stop", func(r *http.Request) (any, error) {
 		a.mu.Lock()
 		defer a.mu.Unlock()
@@ -917,26 +923,20 @@ func (a *app) handler() http.Handler {
 	})
 	// Pagina "Buy me a Coffee" di IU6CWS (offerta volontaria), nel browser predefinito.
 	post("/api/coffee", func(r *http.Request) (any, error) {
-		if runtime.GOOS != "darwin" {
-			return nil, nil
-		}
-		return nil, exec.Command("/usr/bin/open", kofiURL).Run()
+		return nil, openURL(kofiURL)
 	})
 	post("/api/reveal", func(r *http.Request) (any, error) {
 		a.mu.Lock()
 		dir := expand(a.set.OutDir)
 		p := a.lastADI
 		a.mu.Unlock()
-		if runtime.GOOS != "darwin" {
-			return nil, nil
-		}
 		if p != "" {
 			if _, err := os.Stat(p); err == nil {
-				return nil, exec.Command("/usr/bin/open", "-R", p).Run()
+				return nil, reveal(p)
 			}
 		}
 		os.MkdirAll(dir, 0o755)
-		return nil, exec.Command("/usr/bin/open", dir).Run()
+		return nil, openURL(dir)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		tok := r.Header.Get("X-Token")
@@ -948,6 +948,9 @@ func (a *app) handler() http.Handler {
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Log-Unico", appVersion)
+		a.bye.Store(r.URL.Path == "/api/bye")
+		a.hits.Add(1)
 		mux.ServeHTTP(w, r)
 	})
 }
@@ -1062,7 +1065,7 @@ func (a *app) hState(w http.ResponseWriter, r *http.Request) {
 	}
 	reply(w, map[string]any{"settings": a.set, "secrets": hasSec, "src": a.src, "job": a.job, "rev": a.rev, "missing": miss, "fix": a.fix, "final": a.final, "mldxOpen": a.open, "logFiles": a.logFiles(),
 		"total": len(a.qsos), "raw": raw, "dups": dup, "dupCopies": weakDup, "eqslOnly": eq, "udpOn": a.udp != nil, "udpErr": a.udpErr,
-		"stations": st, "tqsl": findTQSL(a.set.TQSL), "imports": imp, "wsjtxFound": wsjtxCandidates(), "version": appVersion})
+		"stations": st, "tqsl": findTQSL(a.set.TQSL), "imports": imp, "wsjtxFound": logCandidates(), "version": appVersion, "os": osName})
 }
 
 // hQSOs manda le righe della tabella in forma compatta.

@@ -243,6 +243,9 @@ func TestFlow(t *testing.T) {
 }
 
 func TestTQSL(t *testing.T) {
+	if osName == "windows" {
+		t.Skip("il finto TQSL è uno script sh")
+	}
 	var book []string
 	mock(t, &book)
 	a := testApp(t)

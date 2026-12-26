@@ -1,8 +1,19 @@
 # Log Unico
 
-App per Mac (Apple Silicon) che legge i tuoi log da più sorgenti, li unisce in un solo file ADI senza doppioni e manda a ogni destinazione i QSO che le mancano.
+App per Mac (Apple Silicon) e per Windows 10/11 che legge i tuoi log da più sorgenti, li unisce in un solo file ADI senza doppioni e manda a ogni destinazione i QSO che le mancano.
 
-## Installazione
+## Installazione su Windows
+
+Scarica `LogUnico-1.4.0-Windows-x64.zip` dalla pagina Releases di GitHub, estrai la cartella e apri `Log Unico.exe`. Non c'è niente da installare: la finestra usa Microsoft Edge (o Chrome).
+
+- Se compare SmartScreen, scegli "Ulteriori informazioni" e poi "Esegui comunque": il programma non è firmato.
+- Se il firewall lo chiede, consenti le reti private, altrimenti l'UDP non riceve.
+- Per LoTW serve TQSL installato.
+- MacLoggerDX esiste solo per Mac, quindi su Windows non compare.
+- Le password sono cifrate da Windows per il tuo utente. I dati di lavoro stanno in `%LOCALAPPDATA%\LogUnico`.
+- In multicast, se un altro programma ascolta la stessa porta senza multicast, uno dei due può non ricevere: fai usare a tutti il gruppo 224.0.0.1.
+
+## Installazione su Mac
 
 Apri il Terminale e incolla:
 

@@ -21,11 +21,12 @@ if WRITE:
 
 func TestMLDXSend(t *testing.T) {
 	py, err := exec.LookPath("python3")
-	if err != nil {
+	if err != nil || osName == "windows" {
 		t.Skip()
 	}
 	mldxWait, mldxSettle = 1200*time.Millisecond, 0
-	defer func(o string) { osascript = o }(osascript)
+	defer func(o string, r func() bool) { osascript, mldxRunning = o, r }(osascript, mldxRunning)
+	mldxRunning = func() bool { return true }
 	for _, write := range []string{"True", "False"} {
 		a := testApp(t)
 		db := filepath.Join(a.dir, "m.sql")

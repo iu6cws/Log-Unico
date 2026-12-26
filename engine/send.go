@@ -50,13 +50,10 @@ func sendQRZ(key string, f Fields) (id string, dup bool, err error) {
 
 // ---------- LoTW (tramite TQSL) ----------
 
-var tqslPaths = []string{"/Applications/TrustedQSL/tqsl.app/Contents/MacOS/tqsl", "/Applications/tqsl.app/Contents/MacOS/tqsl",
-	"~/Applications/TrustedQSL/tqsl.app/Contents/MacOS/tqsl"}
-
 func findTQSL(custom string) string {
-	c := append([]string{}, tqslPaths...)
+	c := tqslPaths()
 	if custom != "" {
-		c = []string{custom, filepath.Join(custom, "Contents/MacOS/tqsl")}
+		c = []string{custom, filepath.Join(custom, "Contents/MacOS/tqsl"), filepath.Join(custom, "tqsl.exe")}
 	}
 	for _, p := range c {
 		p = expand(p)
@@ -70,7 +67,7 @@ func findTQSL(custom string) string {
 var stationRe = regexp.MustCompile(`<StationData\s+name="([^"]*)"`)
 
 func tqslStations() []string {
-	b, _ := os.ReadFile(expand("~/.tqsl/station_data"))
+	b, _ := os.ReadFile(expand(tqslData()))
 	var out []string
 	for _, m := range stationRe.FindAllStringSubmatch(string(b), -1) {
 		out = append(out, strings.NewReplacer("&amp;", "&", "&quot;", `"`, "&apos;", "'", "&lt;", "<", "&gt;", ">").Replace(m[1]))
@@ -90,7 +87,7 @@ func lotwSendable(f Fields) Fields {
 	return o
 }
 
-// sendLoTW firma e carica con TQSL. "-a compliant" salta i QSO già caricati da questo Mac.
+// sendLoTW firma e carica con TQSL. "-a compliant" salta i QSO già caricati da questo computer.
 func sendLoTW(ctx context.Context, tqsl, station string, recs []Fields, dir string) (string, error) {
 	path := filepath.Join(dir, "per_LoTW.adi")
 	var o []Fields
@@ -142,7 +139,7 @@ func asQuote(s string) string {
 
 var osascript = "/usr/bin/osascript"
 
-func mldxRunning() bool {
+var mldxRunning = func() bool {
 	if runtime.GOOS != "darwin" {
 		return true
 	}
