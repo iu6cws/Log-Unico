@@ -4,7 +4,7 @@ App per Mac (Apple Silicon) e per Windows 10/11 che legge i tuoi log da più sor
 
 ## Installazione su Windows
 
-Scarica `LogUnico-1.7.0-Windows-x64.zip` dalla pagina Releases di GitHub, estrai la cartella e apri `Log Unico.exe`. Non c'è niente da installare: la finestra usa Microsoft Edge (o Chrome).
+Scarica `LogUnico-1.8.0-Windows-x64.zip` dalla pagina Releases di GitHub, estrai la cartella e apri `Log Unico.exe`. Non c'è niente da installare: la finestra usa Microsoft Edge (o Chrome).
 
 - Se compare SmartScreen, scegli "Ulteriori informazioni" e poi "Esegui comunque": il programma non è firmato.
 - Se il firewall lo chiede, consenti le reti private, altrimenti l'UDP non riceve.
@@ -47,8 +47,8 @@ L'app è in italiano e in inglese. All'inizio segue la lingua del computer; si c
 
 | Log | QSO mancanti | Dati mancanti nei QSO già presenti |
 |---|---|---|
-| MacLoggerDX (Mac) | Sì, con il programma aperto | Sì, con il programma chiuso: solo caselle vuote, dopo una copia del log |
-| Log4OM 2 (Windows) | Sì, via UDP con il programma aperto | Sì, con il programma chiuso: solo caselle vuote, dopo una copia del log |
+| MacLoggerDX (Mac) | Sì: se il programma è chiuso, lo apre l'app | Sì, con il programma chiuso: solo caselle vuote, dopo una copia del log |
+| Log4OM 2 (Windows) | Sì, via UDP: se il programma è chiuso, lo apre l'app | Sì, con il programma chiuso: solo caselle vuote, dopo una copia del log |
 | QRZ | Sì | Sì, solo per i QSO non ancora confermati |
 | LoTW | Sì, con TQSL | No: LoTW non lo permette |
 | File .adi indicati in Impostazioni (WSJT-X, Aurora) | Sì | Sì, dopo una copia del file |
@@ -68,6 +68,7 @@ L'app è in italiano e in inglese. All'inizio segue la lingua del computer; si c
 
 ## Destinazioni
 
+- **MacLoggerDX o Log4OM chiuso**: l'app lo apre, aspetta che sia pronto e poi manda. "Completa i dati" invece si fa sempre a programma chiuso.
 - **MacLoggerDX**: comando AppleScript `importADIF`. Dopo il primo QSO l'app controlla che sia arrivato nel log; se no si ferma e prepara il file da importare a mano.
 - **QRZ**: aggiunge soltanto, non sovrascrive mai.
 - **LoTW**: firma e carica con TQSL. Se il certificato ha una password, toglila in TQSL oppure usa "Solo file" e firma a mano.

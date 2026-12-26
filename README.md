@@ -28,8 +28,8 @@
 
 | Log | Reads | Adds missing QSOs | Completes missing data |
 |---|---|---|---|
-| MacLoggerDX (Mac) | Its database | Yes, with the program open | Yes, with the program closed: empty fields only, after a backup |
-| Log4OM 2 (Windows) | Its SQLite database, found automatically | Yes, over UDP with the program open | Yes, with the program closed: empty fields only, after a backup |
+| MacLoggerDX (Mac) | Its database | Yes: if the program is closed, the app opens it | Yes, with the program closed: empty fields only, after a backup |
+| Log4OM 2 (Windows) | Its SQLite database, found automatically | Yes, over UDP: if the program is closed, the app opens it | Yes, with the program closed: empty fields only, after a backup |
 | WSJT-X, JTDX, Aurora and other `.adi` files | Yes | Yes | Yes, after a backup |
 | UDP (WSJT-X, JTDX, N1MM, ADIF) | Multicast 224.0.0.1:2237 or a direct port | Sends the listed QSOs | – |
 | QRZ.com Logbook | API key (subscription needed) | Yes | Only for QSOs not yet confirmed |
@@ -44,13 +44,13 @@ From the [Releases](../../releases) page.
 
 ### Windows 10 / 11 (64-bit)
 
-Download `LogUnico-1.7.0-Windows-x64.zip`, unzip it and open **Log Unico.exe**. There is nothing to install: the window uses Microsoft Edge (or Chrome).
+Download `LogUnico-1.8.0-Windows-x64.zip`, unzip it and open **Log Unico.exe**. There is nothing to install: the window uses Microsoft Edge (or Chrome).
 
 The program is not signed. If SmartScreen stops it, choose *More info → Run anyway*. When the firewall asks, allow private networks, otherwise UDP cannot receive QSOs. LoTW uploads need [TQSL](https://lotw.arrl.org/lotw-help/installation/).
 
 ### macOS 13+ (Apple Silicon)
 
-Download `LogUnico-1.7.0-macOS-arm64.zip`, unzip it and drag **Log Unico.app** to Applications.
+Download `LogUnico-1.8.0-macOS-arm64.zip`, unzip it and drag **Log Unico.app** to Applications.
 
 The app is not notarized. If macOS blocks it the first time, open *System Settings → Privacy & Security* and choose *Open Anyway*. Then allow access to the Documents folder, to the local network (for UDP) and to MacLoggerDX when asked.
 
@@ -59,7 +59,7 @@ The app is not notarized. If macOS blocks it the first time, open *System Settin
 On Windows, Log4OM 2 takes the place of MacLoggerDX.
 
 - **Read**: the app finds the SQLite database used by Log4OM and opens it read-only. If it is not found, enter its path in *Settings*. MySQL databases are not supported: export an ADIF file instead.
-- **Missing QSOs** are sent to Log4OM over UDP. In Log4OM open *Settings > Program Configuration > Software integration > Connections* and add a *UDP INBOUND* connection of type *ADIF_MESSAGE* on port 2235 (the port can be changed in both programs). After the first QSO, and then every 20, the app checks that it really reached the log.
+- **Missing QSOs** are sent to Log4OM over UDP. In Log4OM open *Settings > Program Configuration > Software integration > Connections* and add a *UDP INBOUND* connection of type *ADIF_MESSAGE* on port 2235 (the port can be changed in both programs). If Log4OM is closed, the app opens it and waits until it is listening. After the first QSO, and then every 20, the app checks that it really reached the log.
 - **Missing data** (locator, name, reports, LoTW and eQSL confirmations) is added only to empty fields, with Log4OM closed and after a backup of the database.
 
 ## Updates

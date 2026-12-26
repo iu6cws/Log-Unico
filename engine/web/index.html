@@ -291,7 +291,7 @@ async function tick(){if(ticking)return;ticking=true
 async function send(dest,limit){
  const x=st.settings,name={mldx:MX,qrz:'QRZ',lotw:'LoTW',udp:'UDP'}[dest]
  const c=dest=='udp'?view.length:st.missing[dest],k=limit?1:c
- const why={mldx:L('I QSO vengono aggiunti al log di ','The QSOs are added to the log of ')+MX+L(' uno alla volta.',' one at a time.')+(WIN?L(' Log4OM deve avere una connessione UDP INBOUND di tipo ADIF_MESSAGE sulla porta ',' Log4OM must have a UDP INBOUND connection of type ADIF_MESSAGE on port ')+x.l4Port+'.':'')+L(' Se in ',' If automatic upload is on in ')+MX+L(' è attivo il caricamento automatico, potrebbe mandarli anche a Club Log, QRZ, eQSL e LoTW. Fai prima una copia del log.',', it may also send them to Club Log, QRZ, eQSL and LoTW. Make a copy of the log first.'),
+ const why={mldx:(st.mldxOpen?'':MX+L(' è chiuso: Log Unico lo apre e aspetta che sia pronto. ',' is closed: Log Unico opens it and waits until it is ready. '))+L('I QSO vengono aggiunti al log di ','The QSOs are added to the log of ')+MX+L(' uno alla volta.',' one at a time.')+(WIN?L(' Log4OM deve avere una connessione UDP INBOUND di tipo ADIF_MESSAGE sulla porta ',' Log4OM must have a UDP INBOUND connection of type ADIF_MESSAGE on port ')+x.l4Port+'.':'')+L(' Se in ',' If automatic upload is on in ')+MX+L(' è attivo il caricamento automatico, potrebbe mandarli anche a Club Log, QRZ, eQSL e LoTW. Fai prima una copia del log.',', it may also send them to Club Log, QRZ, eQSL and LoTW. Make a copy of the log first.'),
   qrz:L('I QSO vengono aggiunti al tuo logbook su QRZ. Quelli già presenti non vengono modificati.','The QSOs are added to your QRZ logbook. Those already there are not changed.'),
   lotw:L('TQSL firma i QSO con la posizione "','TQSL signs the QSOs with the location "')+(x.station||L('da scegliere','to be chosen'))+L('" e li carica. Un QSO caricato su LoTW non si può più cancellare.','" and uploads them. A QSO uploaded to LoTW can never be deleted.'),
   udp:L('Pacchetti verso ','Packets to ')+x.outHost+':'+x.outPort+L('. Chi riceve potrebbe registrare di nuovo i QSO che ha già.','. The receiver may log again the QSOs it already has.')+(x.outPort==2237&&!WIN?L(' Sulla porta 2237 di solito ascolta ',' Port 2237 is usually where the listener is ')+MX+(isMc(x.outHost)?L(', e in multicast ricevono tutti i programmi del gruppo',', and with multicast all programs in the group receive'):'')+L(': i QSO già nel suo log diventerebbero doppioni. Per ',': QSOs already in its log would become duplicates. For ')+MX+L(' usa il suo riquadro, che manda solo quelli mancanti.',' use its own box, which sends only the missing ones.'):'')}[dest]
@@ -312,8 +312,9 @@ async function syncAll(){
   await api('read',{Src:sources()});await idle()
   await api('export',{});await tick();while(ticking)await sleep(50)
   const m=st.missing,f=st.fix,q=k=>k==1?L('1 QSO mancante','1 missing QSO'):n(k)+L(' QSO mancanti',' missing QSOs'),c=k=>n(k)+L(' QSO con dati da completare',' QSOs with data to complete'),it=[]
-  if(m.mldx&&st.src.mldx.at)it.push(['mldx',MX+': '+q(m.mldx),st.mldxOpen?'':L('Apri ','Open ')+MX+L(' per aggiungerli',' to add them'),1])
+  if(m.mldx&&st.src.mldx.at)it.push(['mldx',MX+': '+q(m.mldx),st.mldxOpen?'':MX+L(' è chiuso: lo apro io',' is closed: it will be opened'),1,1])
   if(f.mldx)it.push(['mldx+',MX+': '+c(f.mldx),st.mldxOpen?L('Chiudi ','Close ')+MX+L(' per completarli',' to complete them'):'',1])
+  if(!st.mldxOpen)it.reverse() // da chiuso prima si completano i dati, poi si apre il programma per i QSO nuovi
   if(m.qrz)it.push(['qrz','QRZ: '+q(m.qrz),!st.secrets.qrzKey?L('Collega QRZ in Impostazioni','Connect QRZ in Settings'):st.src.qrz.at?'':L('QRZ non è stato letto','QRZ has not been read'),1])
   if(f.qrz)it.push(['qrz+','QRZ: '+c(f.qrz),st.secrets.qrzKey?'':L('Collega QRZ in Impostazioni','Connect QRZ in Settings'),0])
   if(m.lotw)it.push(['lotw','LoTW: '+q(m.lotw),!st.src.lotw.at?L('Collega e leggi LoTW, per non rimandare QSO già caricati','Connect and read LoTW, so QSOs already uploaded are not sent again'):!st.settings.station||!st.tqsl?L('Scegli la Station Location in Impostazioni','Choose the Station Location in Settings'):'',0])
@@ -323,7 +324,7 @@ async function syncAll(){
   if(!it.length){await ask(L('Tutto sincronizzato','Everything is in sync'),note+L('Il log finale ha ','The final log has ')+n(st.final.count)+L(' QSO e agli altri log non manca niente.',' QSOs and the other logs are missing nothing.'));return}
   $('bsync').textContent=L('Sincronizza','Sync')
   const p=ask(L('Riportare i dati mancanti negli altri log?','Copy the missing data to the other logs?'),note+L('Il log finale è aggiornato: ','The final log is up to date: ')+n(st.final.count)+L(' QSO. Scegli dove aggiungere quello che manca. Un QSO caricato su LoTW non si può più cancellare.',' QSOs. Choose where to add what is missing. A QSO uploaded to LoTW can never be deleted.'),[[L('Non ora','Not now'),false],[L('Sincronizza','Sync'),true,1]])
-  $('al').innerHTML=it.map(([d,l,no,on])=>`<label><input type="checkbox" value="${d}" ${no?'disabled':on?'checked':''}> <span>${esc(l)}${no?`<small>${esc(no)}</small>`:''}</span></label>`).join('')
+  $('al').innerHTML=it.map(([d,l,no,on,ok])=>`<label><input type="checkbox" value="${d}" ${no&&!ok?'disabled':on?'checked':''}> <span>${esc(l)}${no?`<small>${esc(no)}</small>`:''}</span></label>`).join('')
   const pick=()=>[...$('al').querySelectorAll('input:checked')].map(i=>i.value);let go=pick();$('al').onchange=()=>go=pick()
   if(!await p||!go.length)return
   const res=[]

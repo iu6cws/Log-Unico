@@ -16,6 +16,9 @@ import (
 
 // Le prove controllano i testi in italiano, qualunque sia la lingua del computer.
 func TestMain(m *testing.M) {
+	if fakeMain() {
+		return
+	}
 	sysLang = func() string { return "it-IT" }
 	os.Exit(m.Run())
 }

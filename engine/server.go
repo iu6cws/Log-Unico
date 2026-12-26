@@ -104,6 +104,7 @@ type app struct {
 	open    bool            // il log principale è aperto
 	mainAt  string          // percorso del log principale letto per ultimo
 	cols    map[string]bool // Log4OM: colonne del database
+	exe     string          // Log4OM: programma visto in funzione, per riaprirlo
 	openAt  time.Time
 }
 
@@ -123,6 +124,9 @@ func newApp(dir string) *app {
 		}
 	}
 	setLang(a.set.Lang)
+	if b, err := os.ReadFile(filepath.Join(dir, "programma.json")); err == nil {
+		json.Unmarshal(b, &a.exe)
+	}
 	if b, err := os.ReadFile(filepath.Join(dir, "inviati.json")); err == nil {
 		json.Unmarshal(b, &a.sent)
 	}
@@ -462,8 +466,6 @@ func (a *app) send(dest string, limit int, keys []string) error {
 	case "mldx":
 		if a.src["mldx"].At == 0 {
 			err = errors.New(tr("leggi prima il log di ", "first read the log of ") + mainLog)
-		} else if !mldxRunning() {
-			err = errors.New(tr("apri ", "open ") + mainLog + tr(" e riprova", " and try again"))
 		}
 	case "mldx+":
 		if a.src["mldx"].At == 0 {
@@ -517,6 +519,7 @@ func (a *app) run(ctx context.Context, j *job, set Settings, tq string, limit in
 		end(a.completeFiles(j, set))
 		return
 	}
+	opened := false // il log principale l'abbiamo aperto noi, ora
 	// Prima di scrivere si aggiorna lo stato della destinazione.
 	switch j.Dest {
 	case "qrz":
@@ -529,6 +532,21 @@ func (a *app) run(ctx context.Context, j *job, set Settings, tq string, limit in
 		if e := a.srcErr("mldx"); e != "" {
 			end(false, e)
 			return
+		}
+		a.mu.Lock()
+		n := len(a.missingList("mldx"))
+		a.mu.Unlock()
+		if n > 0 && !mldxRunning() {
+			if err := a.startMain(ctx, j, set); err != nil {
+				end(ctx.Err() != nil, err.Error())
+				return
+			}
+			opened = true
+			a.read("mldx") // aprendosi può aver aggiornato il suo log
+			if e := a.srcErr("mldx"); e != "" {
+				end(false, e)
+				return
+			}
 		}
 	}
 	a.mu.Lock()
@@ -653,7 +671,10 @@ func (a *app) run(ctx context.Context, j *job, set Settings, tq string, limit in
 		}
 
 	case "mldx":
-		stopped := false
+		stopped, wait := false, mldxWait
+		if opened { // appena aperto può metterci di più a registrare il primo QSO
+			wait *= 3
+		}
 		for i, it := range items {
 			err := sendMain(it.f, set.L4Port)
 			if err != nil {
@@ -664,7 +685,7 @@ func (a *app) run(ctx context.Context, j *job, set Settings, tq string, limit in
 			}
 			// Dopo il primo si controlla nel log che sia arrivato davvero. UDP non dà conferma:
 			// con Log4OM si ricontrolla ogni 20 QSO, così non si perde nulla per strada.
-			if (i == 0 || (mainLog == "Log4OM" && (i%20 == 0 || i == len(items)-1))) && !a.waitInMLDX(mainPath(set), it.f, mldxWait) {
+			if (i == 0 || (mainLog == "Log4OM" && (i%20 == 0 || i == len(items)-1))) && !a.waitInMLDX(mainPath(set), it.f, wait) {
 				step(false, false, it.f["call"]+tr(": non trovato nel log dopo l'invio", ": not found in the log after sending"))
 				p, _, _ := a.writeMissing("mldx")
 				why := mainLog + tr(" ha ricevuto il QSO ma non lo ha scritto nel log, quindi mi sono fermato", " received the QSO but did not write it to the log, so sending stopped")
@@ -1115,6 +1136,10 @@ func (a *app) hState(w http.ResponseWriter, r *http.Request) {
 	}
 	if time.Since(a.openAt) > 3*time.Second {
 		a.open, a.openAt = mldxRunning(), time.Now()
+		if p := mainExe(); a.open && p != "" && p != a.exe {
+			a.exe = p
+			a.saveJSON("programma.json", p)
+		}
 	}
 	st := tqslStations()
 	if st == nil {

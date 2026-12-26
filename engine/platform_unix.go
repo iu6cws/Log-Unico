@@ -218,3 +218,22 @@ func installUpdate(dir, prev, version string, _ *app) (func() error, error) {
 func cleanUpdate(dir string) { os.RemoveAll(filepath.Join(dir, "aggiornamento", "nuova")) }
 
 func l4Running() bool { return true }
+
+func mainExe() string { return "" }
+
+// openMain apre MacLoggerDX senza togliere il primo piano a Log Unico.
+var openMain = func(string) error {
+	if runtime.GOOS != "darwin" {
+		return errors.New(tr("non disponibile", "not available"))
+	}
+	if exec.Command("/usr/bin/open", "-g", "-a", "MacLoggerDX").Run() != nil {
+		return errors.New(tr("non riesco ad aprire MacLoggerDX: aprilo tu e riprova", "cannot open MacLoggerDX: open it yourself and try again"))
+	}
+	return nil
+}
+
+// mainReady: MacLoggerDX è pronto quando ha aperto il suo log.
+var mainReady = func(path string, _ int) bool {
+	out, _ := exec.Command("/usr/sbin/lsof", "-a", "-c", "MacLoggerDX", "-t", "--", expand(path)).Output()
+	return len(strings.TrimSpace(string(out))) > 0
+}
