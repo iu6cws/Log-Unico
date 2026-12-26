@@ -28,8 +28,20 @@ const (
 
 func defaultDataDir() string { return "~/Library/Application Support/LogUnico" }
 func defaultMLDX() string    { return "~/Documents/MLDX_Logs/MacLoggerDX.sql" }
-func findMain() string       { return "" }
-func defaultOutDir() string  { return "~/Documents/Log Unico" }
+
+// sysLang è la lingua di sistema. Un'app di macOS non riceve LANG: si legge dalle preferenze.
+var sysLang = func() string {
+	if runtime.GOOS == "darwin" {
+		out, _ := exec.Command("/usr/bin/defaults", "read", "-g", "AppleLanguages").Output()
+		if f := strings.FieldsFunc(string(out), func(r rune) bool { return strings.ContainsRune("() \",\n\t", r) }); len(f) > 0 {
+			return f[0]
+		}
+	}
+	return firstOf(os.Getenv("LC_ALL"), os.Getenv("LC_MESSAGES"), os.Getenv("LANG"))
+}
+
+func findMain() string      { return "" }
+func defaultOutDir() string { return "~/Documents/Log Unico" }
 
 func logCandidates() []string {
 	h, _ := os.UserHomeDir()
@@ -69,7 +81,7 @@ const kcService = "it.iu6cws.LogUnico"
 
 func secretRead(string) ([]byte, error) {
 	if runtime.GOOS != "darwin" {
-		return nil, errors.New("non disponibile")
+		return nil, errors.New(tr("non disponibile", "not available"))
 	}
 	b, err := exec.Command("/usr/bin/security", "find-generic-password", "-s", kcService, "-a", "secrets", "-w").Output()
 	if err != nil {
@@ -86,7 +98,7 @@ func secretWrite(_ string, raw []byte) error {
 	cmd := exec.Command("/usr/bin/security", "-i")
 	cmd.Stdin = strings.NewReader("add-generic-password -U -s " + kcService + " -a secrets -w " + base64.StdEncoding.EncodeToString(raw) + "\n")
 	if err := cmd.Run(); err != nil {
-		return errors.New("non riesco a scrivere nel Portachiavi")
+		return errors.New(tr("non riesco a scrivere nel Portachiavi", "cannot write to the Keychain"))
 	}
 	return nil
 }
@@ -107,7 +119,7 @@ func listenGroup(ip net.IP, port int) (*net.UDPConn, error) {
 	unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_REUSEPORT, 1)
 	if err := unix.Bind(fd, &unix.SockaddrInet4{Port: port, Addr: [4]byte(ip)}); err != nil {
 		unix.Close(fd)
-		return nil, fmt.Errorf("la porta UDP %d è usata da un programma che non la condivide", port)
+		return nil, fmt.Errorf(tr("la porta UDP %d è usata da un programma che non la condivide", "UDP port %d is used by a program that does not share it"), port)
 	}
 	f := os.NewFile(uintptr(fd), "udp")
 	defer f.Close()
@@ -118,7 +130,7 @@ func listenGroup(ip net.IP, port int) (*net.UDPConn, error) {
 	c := pc.(*net.UDPConn)
 	if joinAll(c, ip) == 0 {
 		c.Close()
-		return nil, fmt.Errorf("non riesco a entrare nel gruppo multicast %s", ip)
+		return nil, fmt.Errorf(tr("non riesco a entrare nel gruppo multicast %s", "cannot join multicast group %s"), ip)
 	}
 	return c, nil
 }
@@ -149,14 +161,14 @@ func updatePossible() error {
 	b := bundle()
 	switch {
 	case runtime.GOOS != "darwin" || b == "":
-		return errors.New("l'aggiornamento automatico funziona solo dall'app Log Unico: scarica la versione nuova da GitHub")
+		return errors.New(tr("l'aggiornamento automatico funziona solo dall'app Log Unico: scarica la versione nuova da GitHub", "automatic update only works from the Log Unico app: download the new version from GitHub"))
 	case strings.Contains(b, "/AppTranslocation/"):
-		return errors.New("sposta prima Log Unico nella cartella Applicazioni, poi riaprila e aggiorna")
+		return errors.New(tr("sposta prima Log Unico nella cartella Applicazioni, poi riaprila e aggiorna", "move Log Unico to the Applications folder first, then reopen it and update"))
 	}
 	// Prova di scrittura accanto all'app, prima di scaricare.
 	t, err := os.MkdirTemp(filepath.Dir(b), ".logunico-")
 	if err != nil {
-		return fmt.Errorf("non posso scrivere in %s: scarica la versione nuova da GitHub e sostituiscila a mano", filepath.Dir(b))
+		return fmt.Errorf(tr("non posso scrivere in %s: scarica la versione nuova da GitHub e sostituiscila a mano", "cannot write to %s: download the new version from GitHub and replace it by hand"), filepath.Dir(b))
 	}
 	os.Remove(t)
 	return nil
@@ -166,10 +178,10 @@ func installUpdate(dir, prev, version string, _ *app) (func() error, error) {
 	neu := filepath.Join(dir, "Log Unico.app")
 	v, err := exec.Command("/usr/bin/plutil", "-extract", "CFBundleShortVersionString", "raw", filepath.Join(neu, "Contents/Info.plist")).Output()
 	if err != nil || strings.TrimSpace(string(v)) != version {
-		return nil, errors.New("l'archivio non contiene la versione attesa: non l'ho installata")
+		return nil, errors.New(tr("l'archivio non contiene la versione attesa: non l'ho installata", "the archive does not contain the expected version: it was not installed"))
 	}
 	if exec.Command("/usr/bin/codesign", "--verify", "--deep", "--strict", neu).Run() != nil {
-		return nil, errors.New("la firma interna dell'app nuova non è valida: non l'ho installata")
+		return nil, errors.New(tr("la firma interna dell'app nuova non è valida: non l'ho installata", "the internal signature of the new app is not valid: it was not installed"))
 	}
 	old := bundle()
 	base := filepath.Dir(old)
@@ -179,11 +191,11 @@ func installUpdate(dir, prev, version string, _ *app) (func() error, error) {
 	os.RemoveAll(aside)
 	if out, err := exec.Command("/usr/bin/ditto", neu, near).CombinedOutput(); err != nil {
 		os.RemoveAll(near)
-		return nil, fmt.Errorf("non riesco a copiare l'app nuova: %s", strings.TrimSpace(string(out)))
+		return nil, fmt.Errorf(tr("non riesco a copiare l'app nuova: %s", "cannot copy the new app: %s"), strings.TrimSpace(string(out)))
 	}
 	if err := swap(old, near, aside); err != nil {
 		os.RemoveAll(near)
-		return nil, fmt.Errorf("macOS non mi lascia sostituire l'app (%v). Scarica la versione nuova da GitHub e trascinala in Applicazioni", err)
+		return nil, fmt.Errorf(tr("macOS non mi lascia sostituire l'app (%v). Scarica la versione nuova da GitHub e trascinala in Applicazioni", "macOS does not allow the app to be replaced (%v). Download the new version from GitHub and drag it to Applications"), err)
 	}
 	// La versione precedente resta nella cartella dati, per poter tornare indietro.
 	os.RemoveAll(prev)

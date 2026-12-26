@@ -33,6 +33,13 @@ func appData(local bool) string {
 	return "."
 }
 
+var sysLang = func() string {
+	if l, err := windows.GetUserPreferredUILanguages(windows.MUI_LANGUAGE_NAME); err == nil && len(l) > 0 {
+		return l[0]
+	}
+	return ""
+}
+
 func defaultDataDir() string { return filepath.Join(appData(true), "LogUnico") }
 func defaultMLDX() string    { return "" } // vuoto = cercato da solo
 
@@ -114,10 +121,10 @@ func secretRead(dir string) ([]byte, error) {
 func secretWrite(dir string, raw []byte) error {
 	var o windows.DataBlob
 	if err := windows.CryptProtectData(blob(raw), nil, nil, 0, nil, windows.CRYPTPROTECT_UI_FORBIDDEN, &o); err != nil {
-		return errors.New("Windows non riesce a cifrare le password")
+		return errors.New(tr("Windows non riesce a cifrare le password", "Windows cannot encrypt the passwords"))
 	}
 	if err := writeAtomic(secretFile(dir), takeBlob(&o)); err != nil {
-		return errors.New("non riesco a salvare le password")
+		return errors.New(tr("non riesco a salvare le password", "cannot save the passwords"))
 	}
 	return nil
 }
@@ -140,12 +147,12 @@ func listenGroup(ip net.IP, port int) (*net.UDPConn, error) {
 	}}
 	pc, err := lc.ListenPacket(context.Background(), "udp4", fmt.Sprintf("0.0.0.0:%d", port))
 	if err != nil {
-		return nil, fmt.Errorf("la porta UDP %d è usata da un programma che non la condivide", port)
+		return nil, fmt.Errorf(tr("la porta UDP %d è usata da un programma che non la condivide", "UDP port %d is used by a program that does not share it"), port)
 	}
 	c := pc.(*net.UDPConn)
 	if joinAll(c, ip) == 0 {
 		c.Close()
-		return nil, fmt.Errorf("non riesco a entrare nel gruppo multicast %s", ip)
+		return nil, fmt.Errorf(tr("non riesco a entrare nel gruppo multicast %s", "cannot join multicast group %s"), ip)
 	}
 	return c, nil
 }
@@ -188,7 +195,7 @@ func updatePossible() error {
 	}
 	t, err := os.CreateTemp(filepath.Dir(e), "logunico-*.tmp")
 	if err != nil {
-		return fmt.Errorf("non posso scrivere in %s: sposta la cartella di Log Unico, per esempio in Documenti, oppure scarica la versione nuova da GitHub", filepath.Dir(e))
+		return fmt.Errorf(tr("non posso scrivere in %s: sposta la cartella di Log Unico, per esempio in Documenti, oppure scarica la versione nuova da GitHub", "cannot write to %s: move the Log Unico folder, for example to Documents, or download the new version from GitHub"), filepath.Dir(e))
 	}
 	t.Close()
 	os.Remove(t.Name())
@@ -198,10 +205,10 @@ func updatePossible() error {
 func installUpdate(dir, prev, version string, a *app) (func() error, error) {
 	m, _ := filepath.Glob(filepath.Join(dir, "*", exeName))
 	if len(m) != 1 {
-		return nil, errors.New("l'archivio non contiene il programma atteso: non l'ho installato")
+		return nil, errors.New(tr("l'archivio non contiene il programma atteso: non l'ho installato", "the archive does not contain the expected program: it was not installed"))
 	}
 	if v := exeVersion(m[0]); v != version {
-		return nil, fmt.Errorf("l'archivio contiene la versione %q e non la %s: non l'ho installata", v, version)
+		return nil, fmt.Errorf(tr("l'archivio contiene la versione %q e non la %s: non l'ho installata", "the archive contains version %q instead of %s: it was not installed"), v, version)
 	}
 	old, err := os.Executable()
 	if err != nil {
@@ -210,19 +217,19 @@ func installUpdate(dir, prev, version string, a *app) (func() error, error) {
 	near := old + ".nuovo"
 	os.Remove(near)
 	if err := copyFile(m[0], near); err != nil {
-		return nil, errors.New("non riesco a copiare il programma nuovo")
+		return nil, errors.New(tr("non riesco a copiare il programma nuovo", "cannot copy the new program"))
 	}
 	// Copia della versione precedente, per poter tornare indietro.
 	os.RemoveAll(prev)
 	if err := copyFile(old, filepath.Join(prev, exeName)); err != nil {
 		os.Remove(near)
-		return nil, errors.New("non riesco a salvare una copia della versione attuale: non ho aggiornato")
+		return nil, errors.New(tr("non riesco a salvare una copia della versione attuale: non ho aggiornato", "cannot save a copy of the current version: the update was not installed"))
 	}
 	// Windows permette di rinominare un programma aperto, non di sovrascriverlo.
 	os.Remove(old + oldSuffix)
 	if err := swap(old, near, old+oldSuffix); err != nil {
 		os.Remove(near)
-		return nil, fmt.Errorf("non riesco a sostituire il programma (%v)", err)
+		return nil, fmt.Errorf(tr("non riesco a sostituire il programma (%v)", "cannot replace the program (%v)"), err)
 	}
 	return func() error {
 		// La versione nuova riprende lo stesso indirizzo: la finestra aperta si ricarica da sola.

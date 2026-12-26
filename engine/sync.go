@@ -52,23 +52,23 @@ func (a *app) writeFinal(force bool) (string, int, error) {
 	defer a.mu.Unlock()
 	recs := a.finalRecs()
 	if len(recs) == 0 {
-		return "", 0, errors.New("non c'è ancora nessun QSO: leggi prima almeno una sorgente")
+		return "", 0, errors.New(tr("non c'è ancora nessun QSO: leggi prima almeno una sorgente", "there are no QSOs yet: read at least one source first"))
 	}
 	dir := expand(a.set.OutDir)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", 0, fmt.Errorf("non posso creare la cartella %s", a.set.OutDir)
+		return "", 0, fmt.Errorf(tr("non posso creare la cartella %s", "cannot create the folder %s"), a.set.OutDir)
 	}
 	p := filepath.Join(dir, finalName)
 	text := adifFile(recs)
 	old, err := os.ReadFile(p)
 	if err != nil && !os.IsNotExist(err) {
-		return "", 0, fmt.Errorf("non riesco a leggere il log finale in %s", a.set.OutDir)
+		return "", 0, fmt.Errorf(tr("non riesco a leggere il log finale in %s", "cannot read the final log in %s"), a.set.OutDir)
 	}
 	a.final.Path, a.final.rev = p, a.rev
 	if !force {
 		for _, s := range srcOrder {
 			if a.src[s].Err != "" && a.src[s].At == 0 && a.src[s].Count == 0 && err == nil {
-				a.final.Msg = "Log finale non aggiornato: " + srcName[s] + " non si legge"
+				a.final.Msg = tr("Log finale non aggiornato: ", "Final log not updated: ") + srcLabel(s) + tr(" non si legge", " cannot be read")
 				return p, a.final.Count, nil
 			}
 		}
@@ -85,19 +85,19 @@ func (a *app) writeFinal(force bool) (string, int, error) {
 		}
 		if !force && had > len(recs) {
 			a.final.Count = had
-			a.final.Msg = fmt.Sprintf("Il log finale salvato ha %d QSO in più di quelli letti ora, quindi non l'ho ridotto. Controlla le sorgenti, poi premi Aggiorna log finale", had-len(recs))
+			a.final.Msg = fmt.Sprintf(tr("Il log finale salvato ha %d QSO in più di quelli letti ora, quindi non l'ho ridotto. Controlla le sorgenti, poi premi Aggiorna log finale", "The saved final log has %d more QSOs than those read now, so it was not reduced. Check the sources, then press Update final log"), had-len(recs))
 			return p, had, nil
 		}
 		if err := dailyBackup(dir, old, force && had > len(recs)); err != nil {
-			return "", 0, errors.New("non riesco a salvare la copia di sicurezza del log finale")
+			return "", 0, errors.New(tr("non riesco a salvare la copia di sicurezza del log finale", "cannot save the backup copy of the final log"))
 		}
 	}
 	tmp := p + ".tmp"
 	if err := os.WriteFile(tmp, []byte(text), 0o644); err != nil {
-		return "", 0, fmt.Errorf("non posso scrivere in %s", a.set.OutDir)
+		return "", 0, fmt.Errorf(tr("non posso scrivere in %s", "cannot write to %s"), a.set.OutDir)
 	}
 	if err := os.Rename(tmp, p); err != nil {
-		return "", 0, fmt.Errorf("non posso scrivere in %s", a.set.OutDir)
+		return "", 0, fmt.Errorf(tr("non posso scrivere in %s", "cannot write to %s"), a.set.OutDir)
 	}
 	a.final.Count, a.final.At, a.final.Msg, a.lastADI = len(recs), time.Now().Unix(), "", p
 	return p, len(recs), nil
@@ -111,7 +111,7 @@ func dailyBackup(dir string, old []byte, always bool) error {
 	}
 	p := filepath.Join(b, "LogUnico_"+time.Now().Format("2006-01-02")+".adi")
 	if always {
-		return os.WriteFile(filepath.Join(b, "Prima_di_ridurre_"+time.Now().Format("2006-01-02_150405")+".adi"), old, 0o644)
+		return os.WriteFile(filepath.Join(b, tr("Prima_di_ridurre_", "Before_reducing_")+time.Now().Format("2006-01-02_150405")+".adi"), old, 0o644)
 	}
 	if _, err := os.Stat(p); err == nil {
 		return nil
@@ -313,7 +313,7 @@ func (a *app) completeMLDX(j *job, set Settings) (bool, string) {
 	path := expand(mainPath(set))
 	for _, x := range []string{"-wal", "-journal"} {
 		if st, err := os.Stat(path + x); err == nil && st.Size() > 0 {
-			return false, mainLog + " non ha chiuso bene il suo log: aprilo, chiudilo e riprova"
+			return false, mainLog + tr(" non ha chiuso bene il suo log: aprilo, chiudilo e riprova", " did not close its log properly: open it, close it and try again")
 		}
 	}
 	type item struct {
@@ -328,14 +328,14 @@ func (a *app) completeMLDX(j *job, set Settings) (bool, string) {
 			items = append(items, item{q.First["mldx"].PK, q.F["call"], g})
 		}
 	}
-	j.Total, j.Msg = len(items), "Completo i dati"
+	j.Total, j.Msg = len(items), tr("Completo i dati", "Completing the data")
 	a.mu.Unlock()
 	if len(items) == 0 {
-		return true, "Niente da completare"
+		return true, tr("Niente da completare", "Nothing to complete")
 	}
 	bak := filepath.Join(expand(set.OutDir), "Backup", mainLog+"_"+time.Now().Format("2006-01-02_150405")+filepath.Ext(path))
 	if err := copyFile(path, bak); err != nil {
-		return false, "Non ho toccato nulla: copia di sicurezza non riuscita"
+		return false, tr("Non ho toccato nulla: copia di sicurezza non riuscita", "Nothing was changed: the backup copy failed")
 	}
 	n, err := fillMain(path, func(tx *sql.Tx, table, kind string, has map[string]bool) error {
 		id, callCol := "pk", "call"
@@ -395,12 +395,12 @@ func (a *app) completeMLDX(j *job, set Settings) (bool, string) {
 		j.OK = 0
 		a.mu.Unlock()
 		if errors.Is(err, errStopped) {
-			return true, "Fermato: il log di " + mainLog + " è rimasto com'era"
+			return true, tr("Fermato: il log di ", "Stopped: the log of ") + mainLog + tr(" è rimasto com'era", " was left as it was")
 		}
-		return false, "Il log di " + mainLog + " è rimasto com'era: " + err.Error()
+		return false, tr("Il log di ", "The log of ") + mainLog + tr(" è rimasto com'era: ", " was left as it was: ") + err.Error()
 	}
 	a.read("mldx")
-	return true, fmt.Sprintf("Completati %d QSO su %d nel log. Copia di prima: %s", len(items), n, bak)
+	return true, fmt.Sprintf(tr("Completati %d QSO su %d nel log. Copia di prima: %s", "Completed %d of %d QSOs in the log. Backup copy: %s"), len(items), n, bak)
 }
 
 // key: Log4OM usa un identificativo di testo.
@@ -421,7 +421,7 @@ func fillMain(path string, work func(tx *sql.Tx, table, kind string, has map[str
 	db.SetMaxOpenConns(1)
 	tx, err := db.Begin()
 	if err != nil {
-		return 0, errors.New("il log è in uso da un altro programma")
+		return 0, errors.New(tr("il log è in uso da un altro programma", "the log is in use by another program"))
 	}
 	defer tx.Rollback()
 	table, kind, err := mainTable(tx)
@@ -455,10 +455,10 @@ func fillMain(path string, work func(tx *sql.Tx, table, kind string, has map[str
 	}
 	var ok string
 	if err := tx.QueryRow("PRAGMA integrity_check").Scan(&ok); err != nil || ok != "ok" {
-		return 0, errors.New("controllo del database non riuscito")
+		return 0, errors.New(tr("controllo del database non riuscito", "the database check failed"))
 	}
 	if after, err := count(); err != nil || after != before {
-		return 0, errors.New("numero di QSO cambiato")
+		return 0, errors.New(tr("numero di QSO cambiato", "the number of QSOs changed"))
 	}
 	return before, tx.Commit()
 }
@@ -485,10 +485,10 @@ func (a *app) completeQRZ(j *job, limit int) (bool, string) {
 	if limit > 0 && len(items) > limit {
 		items = items[:limit]
 	}
-	j.Total, j.Msg = len(items), "Completo i dati"
+	j.Total, j.Msg = len(items), tr("Completo i dati", "Completing the data")
 	a.mu.Unlock()
 	if len(items) == 0 {
-		return true, "Niente da completare"
+		return true, tr("Niente da completare", "Nothing to complete")
 	}
 	inRow, fatal, stopped := 0, "", false
 	for _, it := range items {
@@ -511,7 +511,7 @@ func (a *app) completeQRZ(j *job, limit int) (bool, string) {
 				j.Errs = append(j.Errs, f["call"]+" "+f["qso_date"]+": "+err.Error())
 			}
 			if inRow >= 5 {
-				fatal = "Mi sono fermato dopo 5 errori di fila: " + err.Error() + ". "
+				fatal = tr("Mi sono fermato dopo 5 errori di fila: ", "Stopped after 5 errors in a row: ") + err.Error() + ". "
 			}
 		} else {
 			inRow = 0
@@ -527,9 +527,9 @@ func (a *app) completeQRZ(j *job, limit int) (bool, string) {
 	a.read("qrz")
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	msg := fmt.Sprintf("%d QSO completati su QRZ, %d non accettati", j.OK, j.Fail)
+	msg := fmt.Sprintf(tr("%d QSO completati su QRZ, %d non accettati", "%d QSOs completed on QRZ, %d not accepted"), j.OK, j.Fail)
 	if stopped {
-		msg = "Fermato. " + msg
+		msg = tr("Fermato. ", "Stopped. ") + msg
 	}
 	return j.Fail == 0, fatal + msg
 }
@@ -541,7 +541,7 @@ func (a *app) completeFiles(j *job, set Settings) (bool, string) {
 	a.mu.Lock()
 	paths := a.logFiles()
 	qsos := a.qsos
-	j.Total, j.Msg = len(paths), "Completo i file"
+	j.Total, j.Msg = len(paths), tr("Completo i file", "Completing the files")
 	a.mu.Unlock()
 	var out []string
 	good := true
@@ -556,7 +556,7 @@ func (a *app) completeFiles(j *job, set Settings) (bool, string) {
 			out = append(out, name+": "+err.Error())
 		} else {
 			j.OK++
-			out = append(out, fmt.Sprintf("%s: %d QSO aggiunti, %d completati", name, nq, nf))
+			out = append(out, fmt.Sprintf(tr("%s: %d QSO aggiunti, %d completati", "%s: %d QSOs added, %d completed"), name, nq, nf))
 		}
 		stop := j.stop
 		a.mu.Unlock()
@@ -577,17 +577,17 @@ const fileQuiet = 10 * time.Second
 func completeFile(path, bakDir string, qsos []*QSO, tolMin int) (added, filled int, err error) {
 	st, err := os.Stat(path)
 	if err != nil {
-		return 0, 0, errors.New("file non trovato")
+		return 0, 0, errors.New(tr("file non trovato", "file not found"))
 	}
 	if time.Since(st.ModTime()) < fileQuiet {
-		return 0, 0, errors.New("un programma lo sta scrivendo, riprova tra poco")
+		return 0, 0, errors.New(tr("un programma lo sta scrivendo, riprova tra poco", "a program is writing it, try again shortly"))
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return 0, 0, errors.New("non riesco a leggerlo")
+		return 0, 0, errors.New(tr("non riesco a leggerlo", "cannot read it"))
 	}
 	if reportKind(b) != "" {
-		return 0, 0, errors.New("è un rapporto di eQSL o LoTW, non un log: non l'ho modificato")
+		return 0, 0, errors.New(tr("è un rapporto di eQSL o LoTW, non un log: non l'ho modificato", "it is an eQSL or LoTW report, not a log: it was not changed"))
 	}
 	text := string(b)
 	recs, pos := parseADIFPos(text)
@@ -661,19 +661,19 @@ func completeFile(path, bakDir string, qsos []*QSO, tolMin int) (added, filled i
 	}
 	name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)) + "_" + time.Now().Format("2006-01-02_150405.000") + filepath.Ext(path)
 	if err := copyFile(path, filepath.Join(bakDir, name)); err != nil {
-		return 0, 0, errors.New("copia di sicurezza non riuscita, non l'ho modificato")
+		return 0, 0, errors.New(tr("copia di sicurezza non riuscita, non l'ho modificato", "the backup copy failed, it was not changed"))
 	}
 	tmp := path + ".logunico"
 	if err := os.WriteFile(tmp, []byte(sb.String()), st.Mode().Perm()); err != nil {
-		return 0, 0, errors.New("non posso scrivere nella sua cartella")
+		return 0, 0, errors.New(tr("non posso scrivere nella sua cartella", "cannot write to its folder"))
 	}
 	if now, err := os.Stat(path); err != nil || now.ModTime() != st.ModTime() || now.Size() != st.Size() {
 		os.Remove(tmp)
-		return 0, 0, errors.New("è cambiato mentre lavoravo, riprova")
+		return 0, 0, errors.New(tr("è cambiato mentre lavoravo, riprova", "it changed during the work, try again"))
 	}
 	if err := os.Rename(tmp, path); err != nil {
 		os.Remove(tmp)
-		return 0, 0, errors.New("non posso sostituirlo")
+		return 0, 0, errors.New(tr("non posso sostituirlo", "cannot replace it"))
 	}
 	return added, filled, nil
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/subtle"
 	"encoding/csv"
@@ -44,6 +45,7 @@ type Settings struct {
 	WebHours    int      `json:"webHours"`
 	UpdCheck    bool     `json:"updCheck"`
 	UpdAuto     bool     `json:"updAuto"`
+	Lang        string   `json:"lang"` // "it", "en" o vuoto per seguire il sistema
 }
 
 func defaults() Settings {
@@ -120,6 +122,7 @@ func newApp(dir string) *app {
 			a.set.UDPMulti = false
 		}
 	}
+	setLang(a.set.Lang)
 	if b, err := os.ReadFile(filepath.Join(dir, "inviati.json")); err == nil {
 		json.Unmarshal(b, &a.sent)
 	}
@@ -278,15 +281,15 @@ func (a *app) read(s string) {
 			f, err = readADIFile(a.cachePath("udp"))
 		}
 	case "qrz":
-		if key := a.sec.get("qrzKey"); need("manca la chiave API: aprila in Impostazioni", key) {
+		if key := a.sec.get("qrzKey"); need(tr("manca la chiave API: aprila in Impostazioni", "the API key is missing: enter it in Settings"), key) {
 			f, err = fetchQRZ(key, 0, func(n int) { a.mu.Lock(); st.Prog = n; a.mu.Unlock() }, nil)
 		}
 	case "lotw":
-		if p := a.sec.get("lotwPass"); need("mancano utente o password: inseriscili in Impostazioni", set.LoTWUser, p) {
+		if p := a.sec.get("lotwPass"); need(tr("mancano utente o password: inseriscili in Impostazioni", "user or password missing: enter them in Settings"), set.LoTWUser, p) {
 			f, err = fetchLoTW(set.LoTWUser, p)
 		}
 	case "eqsl":
-		if p := a.sec.get("eqslPass"); need("mancano utente o password: inseriscili in Impostazioni", set.EQSLUser, p) {
+		if p := a.sec.get("eqslPass"); need(tr("mancano utente o password: inseriscili in Impostazioni", "user or password missing: enter them in Settings"), set.EQSLUser, p) {
 			f, err = fetchEQSL(set.EQSLUser, p, set.EQSLNick)
 		}
 	}
@@ -352,7 +355,7 @@ func (a *app) gotUDP(fs []Fields) {
 		f.WriteString(text.String())
 		f.Close()
 	} else {
-		st.Err = "QSO ricevuto ma non salvato su disco"
+		st.Err = tr("QSO ricevuto ma non salvato su disco", "QSO received but not saved to disk")
 	}
 	a.rebuildLocked()
 }
@@ -407,14 +410,14 @@ func (a *app) exportDups() (string, int, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", 0, err
 	}
-	p := filepath.Join(dir, "Doppioni_"+mainLog+"_"+time.Now().Format("2006-01-02_150405")+".csv")
+	p := filepath.Join(dir, tr("Doppioni_", "Duplicates_")+mainLog+"_"+time.Now().Format("2006-01-02_150405")+".csv")
 	f, err := os.Create(p)
 	if err != nil {
 		return "", 0, err
 	}
 	defer f.Close()
 	w := csv.NewWriter(f)
-	w.Write([]string{"Nominativo", "Data UTC", "Ora UTC tenuta", "Banda", "Modo", "Copie in " + mainLog})
+	w.Write([]string{tr("Nominativo", "Callsign"), tr("Data UTC", "UTC date"), tr("Ora UTC tenuta", "UTC time kept"), tr("Banda", "Band"), tr("Modo", "Mode"), tr("Copie in ", "Copies in ") + mainLog})
 	n := 0
 	for _, q := range a.qsos {
 		if c := q.Src["mldx"]; c > 1 {
@@ -432,11 +435,11 @@ func (a *app) send(dest string, limit int, keys []string) error {
 	a.mu.Lock()
 	if a.job != nil && a.job.Busy {
 		a.mu.Unlock()
-		return errors.New("c'è già un invio in corso")
+		return errors.New(tr("c'è già un invio in corso", "sending is already in progress"))
 	}
 	if a.upd.Busy {
 		a.mu.Unlock()
-		return errors.New("aggiornamento in corso: riprova dopo il riavvio")
+		return errors.New(tr("aggiornamento in corso: riprova dopo il riavvio", "update in progress: try again after the restart"))
 	}
 	set := a.set
 	tq := findTQSL(set.TQSL)
@@ -444,51 +447,51 @@ func (a *app) send(dest string, limit int, keys []string) error {
 	switch dest {
 	case "qrz":
 		if a.sec.get("qrzKey") == "" {
-			err = errors.New("manca la chiave API di QRZ: inseriscila in Impostazioni")
+			err = errors.New(tr("manca la chiave API di QRZ: inseriscila in Impostazioni", "the QRZ API key is missing: enter it in Settings"))
 		} else if a.src["qrz"].At == 0 {
-			err = errors.New("leggi prima QRZ: così l'app sa quali QSO ci sono già")
+			err = errors.New(tr("leggi prima QRZ: così l'app sa quali QSO ci sono già", "read QRZ first, so the app knows which QSOs are already there"))
 		}
 	case "lotw":
 		if tq == "" {
-			err = errors.New("non trovo TQSL: indicane il percorso in Impostazioni")
+			err = errors.New(tr("non trovo TQSL: indicane il percorso in Impostazioni", "TQSL not found: enter its path in Settings"))
 		} else if set.Station == "" {
-			err = errors.New("scegli la Station Location di TQSL in Impostazioni")
+			err = errors.New(tr("scegli la Station Location di TQSL in Impostazioni", "choose the TQSL Station Location in Settings"))
 		} else if a.src["lotw"].At == 0 && a.src["mldx"].At == 0 {
-			err = errors.New("leggi prima LoTW o " + mainLog + ": così l'app sa quali QSO ci sono già")
+			err = errors.New(tr("leggi prima LoTW o ", "first read LoTW or ") + mainLog + tr(": così l'app sa quali QSO ci sono già", ", so the app knows which QSOs are already there"))
 		}
 	case "mldx":
 		if a.src["mldx"].At == 0 {
-			err = errors.New("leggi prima il log di " + mainLog)
+			err = errors.New(tr("leggi prima il log di ", "first read the log of ") + mainLog)
 		} else if !mldxRunning() {
-			err = errors.New("apri " + mainLog + " e riprova")
+			err = errors.New(tr("apri ", "open ") + mainLog + tr(" e riprova", " and try again"))
 		}
 	case "mldx+":
 		if a.src["mldx"].At == 0 {
-			err = errors.New("leggi prima il log di " + mainLog)
+			err = errors.New(tr("leggi prima il log di ", "first read the log of ") + mainLog)
 		} else if mldxRunning() {
-			err = errors.New("chiudi " + mainLog + ": i dati si completano solo quando non sta usando il suo log")
+			err = errors.New(tr("chiudi ", "close ") + mainLog + tr(": i dati si completano solo quando non sta usando il suo log", ": data can be completed only while it is not using its log"))
 		}
 	case "qrz+":
 		if a.sec.get("qrzKey") == "" || a.src["qrz"].At == 0 {
-			err = errors.New("collega e leggi prima QRZ")
+			err = errors.New(tr("collega e leggi prima QRZ", "connect and read QRZ first"))
 		}
 	case "files":
 		if len(a.logFiles()) == 0 {
-			err = errors.New("indica in Impostazioni il percorso di almeno un file .adi")
+			err = errors.New(tr("indica in Impostazioni il percorso di almeno un file .adi", "enter the path of at least one .adi file in Settings"))
 		}
 	case "udp":
 		if a.udp != nil && !set.UDPMulti && set.OutPort == set.UDPPort && (set.OutHost == "127.0.0.1" || set.OutHost == "localhost") {
-			err = errors.New("la porta di invio è la stessa su cui questa app ascolta: cambiane una")
+			err = errors.New(tr("la porta di invio è la stessa su cui questa app ascolta: cambiane una", "the sending port is the same one this app listens on: change one of them"))
 		}
 	default:
-		err = errors.New("destinazione sconosciuta")
+		err = errors.New(tr("destinazione sconosciuta", "unknown destination"))
 	}
 	if err != nil {
 		a.mu.Unlock()
 		return err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	j := &job{Dest: dest, Busy: true, Msg: "Preparo l'invio", kill: cancel, Errs: []string{}}
+	j := &job{Dest: dest, Busy: true, Msg: tr("Preparo l'invio", "Preparing to send"), kill: cancel, Errs: []string{}}
 	a.job = j
 	a.mu.Unlock()
 	go a.run(ctx, j, set, tq, limit, keys)
@@ -561,10 +564,10 @@ func (a *app) run(ctx context.Context, j *job, set Settings, tq string, limit in
 		}
 		items[i] = item{c, q.key()}
 	}
-	j.Total, j.Msg = len(items), "Invio in corso"
+	j.Total, j.Msg = len(items), tr("Invio in corso", "Sending")
 	a.mu.Unlock()
 	if len(items) == 0 {
-		end(true, "Niente da inviare: non manca nessun QSO")
+		end(true, tr("Niente da inviare: non manca nessun QSO", "Nothing to send: no QSOs are missing"))
 		return
 	}
 	step := func(ok, dup bool, errText string) (stop bool) {
@@ -604,9 +607,9 @@ func (a *app) run(ctx context.Context, j *job, set Settings, tq string, limit in
 		e := a.saveJSON("inviati.json", a.sent)
 		a.mu.Unlock()
 		if e != nil {
-			msg += " (ma non ho potuto salvare l'elenco degli inviati)"
+			msg += tr(" (ma non ho potuto salvare l'elenco degli inviati)", " (but the list of sent QSOs could not be saved)")
 		}
-		end(true, fmt.Sprintf("%d QSO passati a TQSL: %s", len(items), msg))
+		end(true, fmt.Sprintf(tr("%d QSO passati a TQSL: %s", "%d QSOs passed to TQSL: %s"), len(items), msg))
 
 	case "qrz":
 		key := a.sec.get("qrzKey")
@@ -631,7 +634,7 @@ func (a *app) run(ctx context.Context, j *job, set Settings, tq string, limit in
 				break
 			}
 			if inRow >= 5 {
-				fatal = "Mi sono fermato dopo 5 errori di fila: " + err.Error()
+				fatal = tr("Mi sono fermato dopo 5 errori di fila: ", "Stopped after 5 errors in a row: ") + err.Error()
 				break
 			}
 			time.Sleep(qrzPause)
@@ -640,11 +643,11 @@ func (a *app) run(ctx context.Context, j *job, set Settings, tq string, limit in
 		a.mu.Lock()
 		ok, dup, fail := j.OK, j.Dup, j.Fail
 		a.mu.Unlock()
-		msg := fmt.Sprintf("%d inseriti in QRZ, %d già presenti, %d non accettati", ok, dup, fail)
+		msg := fmt.Sprintf(tr("%d inseriti in QRZ, %d già presenti, %d non accettati", "%d added to QRZ, %d already there, %d not accepted"), ok, dup, fail)
 		if fatal != "" {
 			end(false, fatal+". "+msg)
 		} else if stopped {
-			end(true, "Fermato. "+msg)
+			end(true, tr("Fermato. ", "Stopped. ")+msg)
 		} else {
 			end(fail == 0, msg)
 		}
@@ -655,21 +658,21 @@ func (a *app) run(ctx context.Context, j *job, set Settings, tq string, limit in
 			err := sendMain(it.f, set.L4Port)
 			if err != nil {
 				step(false, false, it.f["call"]+": "+err.Error())
-				end(false, fmt.Sprintf("%s. Inviati %d di %d.", err, i, len(items)))
+				end(false, fmt.Sprintf(tr("%s. Inviati %d di %d.", "%s. Sent %d of %d."), err, i, len(items)))
 				a.read("mldx")
 				return
 			}
 			// Dopo il primo si controlla nel log che sia arrivato davvero. UDP non dà conferma:
 			// con Log4OM si ricontrolla ogni 20 QSO, così non si perde nulla per strada.
 			if (i == 0 || (mainLog == "Log4OM" && (i%20 == 0 || i == len(items)-1))) && !a.waitInMLDX(mainPath(set), it.f, mldxWait) {
-				step(false, false, it.f["call"]+": non trovato nel log dopo l'invio")
+				step(false, false, it.f["call"]+tr(": non trovato nel log dopo l'invio", ": not found in the log after sending"))
 				p, _, _ := a.writeMissing("mldx")
-				why := mainLog + " ha ricevuto il QSO ma non lo ha scritto nel log, quindi mi sono fermato"
+				why := mainLog + tr(" ha ricevuto il QSO ma non lo ha scritto nel log, quindi mi sono fermato", " received the QSO but did not write it to the log, so sending stopped")
 				if mainLog == "Log4OM" {
-					why = fmt.Sprintf("Il QSO non è arrivato nel log, quindi mi sono fermato. In Log4OM apri Settings › Program Configuration › Software integration › Connections e aggiungi una connessione UDP INBOUND di tipo ADIF_MESSAGE sulla porta %d", set.L4Port)
+					why = fmt.Sprintf(tr("Il QSO non è arrivato nel log, quindi mi sono fermato. In Log4OM apri Settings › Program Configuration › Software integration › Connections e aggiungi una connessione UDP INBOUND di tipo ADIF_MESSAGE sulla porta %d", "The QSO did not reach the log, so sending stopped. In Log4OM open Settings › Program Configuration › Software integration › Connections and add a UDP INBOUND connection of type ADIF_MESSAGE on port %d"), set.L4Port)
 				}
 				a.read("mldx")
-				end(false, why+". In alternativa importa tu questo file con File › Import ADIF: "+p)
+				end(false, why+tr(". In alternativa importa tu questo file con File › Import ADIF: ", ". Or import this file yourself with File › Import ADIF: ")+p)
 				return
 			}
 			if step(true, false, "") {
@@ -691,9 +694,9 @@ func (a *app) run(ctx context.Context, j *job, set Settings, tq string, limit in
 			}
 		}
 		a.mu.Unlock()
-		msg := fmt.Sprintf("%d inviati, %d ritrovati nel log di %s", n, found, mainLog)
+		msg := fmt.Sprintf(tr("%d inviati, %d ritrovati nel log di %s", "%d sent, %d found in the log of %s"), n, found, mainLog)
 		if stopped {
-			msg = "Fermato. " + msg
+			msg = tr("Fermato. ", "Stopped. ") + msg
 		}
 		end(found == n, msg)
 
@@ -713,7 +716,7 @@ func (a *app) run(ctx context.Context, j *job, set Settings, tq string, limit in
 			_, err := c.Write(udpPacket(set.OutFormat, it.f))
 			e := ""
 			if err != nil {
-				e = it.f["call"] + ": pacchetto non partito (" + err.Error() + ")"
+				e = it.f["call"] + tr(": pacchetto non partito (", ": packet not sent (") + err.Error() + ")"
 			}
 			if step(err == nil, false, e) {
 				stopped = true
@@ -724,12 +727,12 @@ func (a *app) run(ctx context.Context, j *job, set Settings, tq string, limit in
 		a.mu.Lock()
 		ok, fail := j.OK, j.Fail
 		a.mu.Unlock()
-		msg := fmt.Sprintf("%d QSO trasmessi a %s:%d. UDP non dà conferma: controlla nel programma che riceve", ok, set.OutHost, set.OutPort)
+		msg := fmt.Sprintf(tr("%d QSO trasmessi a %s:%d. UDP non dà conferma: controlla nel programma che riceve", "%d QSOs sent to %s:%d. UDP gives no confirmation: check in the receiving program"), ok, set.OutHost, set.OutPort)
 		if fail > 0 {
-			msg = fmt.Sprintf("%d pacchetti non partiti (nessuno ascolta su %s:%d?). ", fail, set.OutHost, set.OutPort) + msg
+			msg = fmt.Sprintf(tr("%d pacchetti non partiti (nessuno ascolta su %s:%d?). ", "%d packets not sent (nobody listening on %s:%d?). "), fail, set.OutHost, set.OutPort) + msg
 		}
 		if stopped {
-			msg = "Fermato. " + msg
+			msg = tr("Fermato. ", "Stopped. ") + msg
 		}
 		end(fail == 0, msg)
 	}
@@ -774,7 +777,7 @@ func (a *app) writeMissing(dest string) (string, int, error) {
 	defer a.mu.Unlock()
 	l := a.missingList(dest)
 	if len(l) == 0 {
-		return "", 0, errors.New("non manca nessun QSO")
+		return "", 0, errors.New(tr("non manca nessun QSO", "no QSOs are missing"))
 	}
 	var recs []Fields
 	for i := len(l) - 1; i >= 0; i-- {
@@ -784,7 +787,7 @@ func (a *app) writeMissing(dest string) (string, int, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", 0, err
 	}
-	p := filepath.Join(dir, "Mancano_in_"+srcName[dest]+"_"+time.Now().Format("2006-01-02_150405")+".adi")
+	p := filepath.Join(dir, tr("Mancano_in_", "Missing_in_")+srcName[dest]+"_"+time.Now().Format("2006-01-02_150405")+".adi")
 	return p, len(recs), os.WriteFile(p, []byte(adifFile(recs)), 0o644)
 }
 
@@ -829,7 +832,7 @@ func (a *app) addQRZ(fs []Fields) {
 	st.Count = len(st.recs)
 	st.At = time.Now().Unix()
 	if err := writeAtomic(a.cachePath("qrz"), []byte(adifFile(all))); err != nil {
-		st.Err = "dati QRZ non salvati su disco"
+		st.Err = tr("dati QRZ non salvati su disco", "QRZ data not saved to disk")
 	}
 	a.rebuildLocked()
 }
@@ -840,6 +843,7 @@ func (a *app) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		b, _ := webFS.ReadFile("web/index.html")
+		b = bytes.Replace(b, []byte(`<html lang="it"`), []byte(`<html lang="`+langCode()+`"`), 1)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:")
 		w.Write(b)
@@ -874,7 +878,7 @@ func (a *app) handler() http.Handler {
 	post("/api/import", func(r *http.Request) (any, error) {
 		b, err := io.ReadAll(r.Body)
 		if err != nil {
-			return nil, errors.New("file troppo grande")
+			return nil, errors.New(tr("file troppo grande", "file too large"))
 		}
 		n, err := a.importData(r.URL.Query().Get("name"), b)
 		if err != nil {
@@ -892,7 +896,7 @@ func (a *app) handler() http.Handler {
 		for _, p := range q.Paths {
 			b, err := os.ReadFile(p)
 			if err != nil {
-				return nil, fmt.Errorf("non riesco a leggere %s", filepath.Base(p))
+				return nil, fmt.Errorf(tr("non riesco a leggere %s", "cannot read %s"), filepath.Base(p))
 			}
 			n, err := a.importData(filepath.Base(p), b)
 			if err != nil {
@@ -907,7 +911,7 @@ func (a *app) handler() http.Handler {
 		var q struct{ Name string }
 		json.NewDecoder(r.Body).Decode(&q)
 		if q.Name == "" || q.Name != filepath.Base(q.Name) {
-			return nil, errors.New("nome non valido")
+			return nil, errors.New(tr("nome non valido", "invalid name"))
 		}
 		err := os.Remove(filepath.Join(a.dir, "import", q.Name))
 		a.read("file")
@@ -928,7 +932,7 @@ func (a *app) handler() http.Handler {
 	post("/api/missing", func(r *http.Request) (any, error) {
 		d := r.URL.Query().Get("dest")
 		if d != "mldx" && d != "qrz" && d != "lotw" {
-			return nil, errors.New("destinazione sconosciuta")
+			return nil, errors.New(tr("destinazione sconosciuta", "unknown destination"))
 		}
 		p, n, err := a.writeMissing(d)
 		return pathN{p, n}, err
@@ -965,7 +969,7 @@ func (a *app) handler() http.Handler {
 		case "page":
 			return nil, openURL(releasesPage)
 		}
-		return nil, errors.New("richiesta non valida")
+		return nil, errors.New(tr("richiesta non valida", "invalid request"))
 	})
 	// Pagina "Buy me a Coffee" di IU6CWS (offerta volontaria), nel browser predefinito.
 	post("/api/coffee", func(r *http.Request) (any, error) {
@@ -1005,7 +1009,7 @@ func (a *app) handler() http.Handler {
 func (a *app) importData(name string, b []byte) (int, error) {
 	n := len(parseADIF(string(b)))
 	if n == 0 {
-		return 0, errors.New("in questo file non ci sono QSO in formato ADIF")
+		return 0, errors.New(tr("in questo file non ci sono QSO in formato ADIF", "there are no QSOs in ADIF format in this file"))
 	}
 	name = strings.TrimLeft(strings.Map(func(c rune) rune {
 		if c < 32 || strings.ContainsRune(`/\:`, c) {
@@ -1030,26 +1034,26 @@ func (a *app) hSettings(r *http.Request) (any, error) {
 		Secrets  map[string]string
 	}
 	if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
-		return nil, errors.New("impostazioni non valide")
+		return nil, errors.New(tr("impostazioni non valide", "invalid settings"))
 	}
 	s := q.Settings
 	if s.WebHours < 0 || s.WebHours > 720 {
-		return nil, errors.New("le ore tra le letture dei siti vanno da 0 a 720")
+		return nil, errors.New(tr("le ore tra le letture dei siti vanno da 0 a 720", "the hours between site readings must be from 0 to 720"))
 	}
 	if s.Tolerance < 1 || s.Tolerance > 30 {
-		return nil, errors.New("la tolleranza va da 1 a 30 minuti")
+		return nil, errors.New(tr("la tolleranza va da 1 a 30 minuti", "the tolerance must be from 1 to 30 minutes"))
 	}
 	if s.UDPPort < 1 || s.UDPPort > 65535 || s.OutPort < 1 || s.OutPort > 65535 {
-		return nil, errors.New("le porte UDP vanno da 1 a 65535")
+		return nil, errors.New(tr("le porte UDP vanno da 1 a 65535", "UDP ports must be from 1 to 65535"))
 	}
 	if s.L4Port < 1 || s.L4Port > 65535 {
-		return nil, errors.New("la porta UDP di Log4OM va da 1 a 65535")
+		return nil, errors.New(tr("la porta UDP di Log4OM va da 1 a 65535", "the Log4OM UDP port must be from 1 to 65535"))
 	}
 	if s.UDPMulti && groupIP(s.UDPAddr) == nil {
-		return nil, errors.New("il gruppo multicast va da 224.0.0.0 a 239.255.255.255, di solito 224.0.0.1")
+		return nil, errors.New(tr("il gruppo multicast va da 224.0.0.0 a 239.255.255.255, di solito 224.0.0.1", "the multicast group must be from 224.0.0.0 to 239.255.255.255, usually 224.0.0.1"))
 	}
 	if s.OutMs < 0 || s.OutMs > 10000 {
-		return nil, errors.New("la pausa tra i pacchetti va da 0 a 10000 ms")
+		return nil, errors.New(tr("la pausa tra i pacchetti va da 0 a 10000 ms", "the pause between packets must be from 0 to 10000 ms"))
 	}
 	sec := map[string]string{}
 	for _, k := range []string{"qrzKey", "lotwPass", "eqslPass"} {
@@ -1064,6 +1068,10 @@ func (a *app) hSettings(r *http.Request) (any, error) {
 	}
 	a.mu.Lock()
 	a.set = s
+	was := langCode()
+	if setLang(s.Lang); was != langCode() && a.job != nil && !a.job.Busy {
+		a.job = nil // il messaggio era nell'altra lingua
+	}
 	err := a.saveJSON("settings.json", s)
 	a.rebuildLocked()
 	a.mu.Unlock()
@@ -1114,7 +1122,7 @@ func (a *app) hState(w http.ResponseWriter, r *http.Request) {
 	}
 	reply(w, map[string]any{"settings": a.set, "secrets": hasSec, "src": a.src, "job": a.job, "rev": a.rev, "missing": miss, "fix": a.fix, "final": a.final, "mldxOpen": a.open, "main": mainLog, "mainPath": a.mainAt, "logFiles": a.logFiles(),
 		"total": len(a.qsos), "raw": raw, "dups": dup, "dupCopies": weakDup, "eqslOnly": eq, "udpOn": a.udp != nil, "udpErr": a.udpErr,
-		"stations": st, "tqsl": findTQSL(a.set.TQSL), "imports": imp, "wsjtxFound": logCandidates(), "version": appVersion, "os": osName, "upd": a.upd})
+		"stations": st, "tqsl": findTQSL(a.set.TQSL), "imports": imp, "wsjtxFound": logCandidates(), "version": appVersion, "lang": langCode(), "os": osName, "upd": a.upd})
 }
 
 // hQSOs manda le righe della tabella in forma compatta.

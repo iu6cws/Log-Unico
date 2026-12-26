@@ -16,7 +16,7 @@ import (
 )
 
 // Variabile e non costante solo per le prove automatiche dell'aggiornamento.
-var appVersion = "1.6.0"
+var appVersion = "1.7.0"
 
 // resumeEnv passa indirizzo e chiave alla versione nuova dopo un aggiornamento (Windows).
 const resumeEnv = "LOGUNICO_RIPRENDI"

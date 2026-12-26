@@ -8,14 +8,15 @@
   <key>CFBundleExecutable</key><string>LogUnico</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.6.0</string>
-  <key>CFBundleVersion</key><string>7</string>
+  <key>CFBundleShortVersionString</key><string>1.7.0</string>
+  <key>CFBundleVersion</key><string>8</string>
   <key>NSHumanReadableCopyright</key><string>© 2026 IU6CWS – Made with AI Claude by IU6CWS</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>CFBundleDevelopmentRegion</key><string>it</string>
+  <key>CFBundleLocalizations</key><array><string>it</string><string>en</string></array>
   <key>NSDocumentsFolderUsageDescription</key><string>Log Unico legge il log di MacLoggerDX e salva qui il log finale.</string>
   <key>NSAppleEventsUsageDescription</key><string>Log Unico aggiunge a MacLoggerDX i QSO mancanti quando premi Manda.</string>
   <key>NSRemovableVolumesUsageDescription</key><string>Log Unico legge i file ADIF che scegli.</string>

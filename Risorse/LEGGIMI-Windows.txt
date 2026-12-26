@@ -17,7 +17,10 @@ I dati di lavoro: %LOCALAPPDATA%\LogUnico
 Prima della prima sincronizzazione fai una copia dei tuoi log.
 Un QSO caricato su LoTW non si puo' cancellare.
 
-ENGLISH: unzip, open "Log Unico.exe". Interface in Italian.
+ENGLISH: unzip the whole folder and open "Log Unico.exe".
+The language follows Windows; change it in Settings > Language.
+If SmartScreen appears: "More info", then "Run anyway".
+Make a copy of your logs before the first sync.
 Guide: https://github.com/iu6cws/Log-Unico
 
 73 de IU6CWS - https://www.qrz.com/db/IU6CWS

@@ -4,7 +4,7 @@ App per Mac (Apple Silicon) e per Windows 10/11 che legge i tuoi log da più sor
 
 ## Installazione su Windows
 
-Scarica `LogUnico-1.6.0-Windows-x64.zip` dalla pagina Releases di GitHub, estrai la cartella e apri `Log Unico.exe`. Non c'è niente da installare: la finestra usa Microsoft Edge (o Chrome).
+Scarica `LogUnico-1.7.0-Windows-x64.zip` dalla pagina Releases di GitHub, estrai la cartella e apri `Log Unico.exe`. Non c'è niente da installare: la finestra usa Microsoft Edge (o Chrome).
 
 - Se compare SmartScreen, scegli "Ulteriori informazioni" e poi "Esegui comunque": il programma non è firmato.
 - Se il firewall lo chiede, consenti le reti private, altrimenti l'UDP non riceve.
@@ -21,6 +21,10 @@ Apri il Terminale e incolla:
     bash compila.sh
 
 Poi trascina "Log Unico.app" in Applicazioni. Se manca la cartella `motore`, serve Go (https://go.dev/dl/) per creare il motore. L'app già pronta è nella pagina Releases di GitHub. Se la compilazione Swift dà un errore, puoi usarla nel browser con `bash apri_nel_browser.sh`.
+
+## Lingua
+
+L'app è in italiano e in inglese. All'inizio segue la lingua del computer; si cambia in Impostazioni › Lingua.
 
 ## Sorgenti
 

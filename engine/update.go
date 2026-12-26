@@ -105,7 +105,7 @@ func fetchUpdate() (updState, error) {
 	}
 	var r ghRelease
 	if json.Unmarshal([]byte(body), &r) != nil || r.Tag == "" {
-		return u, errors.New("GitHub: risposta non riconosciuta")
+		return u, errors.New(tr("GitHub: risposta non riconosciuta", "GitHub: reply not recognized"))
 	}
 	u.At = time.Now().Unix()
 	if r.Draft || r.Pre || !newer(r.Tag, appVersion) {
@@ -166,15 +166,15 @@ func (a *app) startUpdate() error {
 	defer a.mu.Unlock()
 	switch {
 	case a.upd.Busy:
-		return errors.New("aggiornamento già in corso")
+		return errors.New(tr("aggiornamento già in corso", "update already in progress"))
 	case a.upd.Version == "":
-		return errors.New("non c'è una versione nuova")
+		return errors.New(tr("non c'è una versione nuova", "there is no new version"))
 	case !a.upd.Ready:
-		return errors.New("per questo sistema il file non è ancora pronto: riprova più tardi")
+		return errors.New(tr("per questo sistema il file non è ancora pronto: riprova più tardi", "the file for this system is not ready yet: try again later"))
 	case a.job != nil && a.job.Busy:
-		return errors.New("c'è un invio in corso: aggiorna quando è finito")
+		return errors.New(tr("c'è un invio in corso: aggiorna quando è finito", "sending is in progress: update when it has finished"))
 	}
-	a.upd.Busy, a.upd.Err, a.upd.Msg, a.upd.Pct = true, "", "Scarico l'aggiornamento", 0
+	a.upd.Busy, a.upd.Err, a.upd.Msg, a.upd.Pct = true, "", tr("Scarico l'aggiornamento", "Downloading the update"), 0
 	go a.runUpdate(a.upd)
 	return nil
 }
@@ -192,14 +192,14 @@ func (a *app) runUpdate(u updState) {
 		}
 		os.RemoveAll(filepath.Join(dir, "nuova"))
 		if err := os.MkdirAll(filepath.Join(dir, "nuova"), 0o700); err != nil {
-			return nil, errors.New("non posso scrivere nella cartella dati")
+			return nil, errors.New(tr("non posso scrivere nella cartella dati", "cannot write to the data folder"))
 		}
 		z := filepath.Join(dir, "nuova.zip")
 		defer os.Remove(z)
-		if err := download(u, z, func(p int) { say("Scarico l'aggiornamento", p) }); err != nil {
+		if err := download(u, z, func(p int) { say(tr("Scarico l'aggiornamento", "Downloading the update"), p) }); err != nil {
 			return nil, err
 		}
-		say("Installo la versione "+u.Version, 100)
+		say(tr("Installo la versione ", "Installing version ")+u.Version, 100)
 		if err := unpack(z, filepath.Join(dir, "nuova")); err != nil {
 			return nil, err
 		}
@@ -212,13 +212,13 @@ func (a *app) runUpdate(u updState) {
 		return
 	}
 	a.mu.Lock()
-	a.upd.Restart, a.upd.Msg = true, "Riapro Log Unico"
+	a.upd.Restart, a.upd.Msg = true, tr("Riapro Log Unico", "Reopening Log Unico")
 	a.mu.Unlock()
 	time.Sleep(1500 * time.Millisecond) // la finestra fa in tempo a mostrare il messaggio
 	a.mu.Lock()                         // da qui nessuno scrive più file: si può uscire
 	if err := relaunch(); err != nil {
 		a.upd.Busy, a.upd.Restart, a.upd.Msg = false, false, ""
-		a.upd.Err = "la versione nuova è installata: chiudi e riapri Log Unico"
+		a.upd.Err = tr("la versione nuova è installata: chiudi e riapri Log Unico", "the new version is installed: close and reopen Log Unico")
 		a.mu.Unlock()
 		return
 	}
@@ -238,7 +238,7 @@ func download(u updState, path string, progress func(int)) error {
 	secure := strings.HasPrefix(u.url, "https://")
 	c := http.Client{CheckRedirect: func(r *http.Request, via []*http.Request) error {
 		if secure && r.URL.Scheme != "https" || len(via) > 5 {
-			return errors.New("reindirizzamento non sicuro")
+			return errors.New(tr("reindirizzamento non sicuro", "unsafe redirect"))
 		}
 		return nil
 	}}
@@ -248,15 +248,15 @@ func download(u updState, path string, progress func(int)) error {
 		if errors.As(err, &ue) {
 			err = ue.Err
 		}
-		return fmt.Errorf("scaricamento non riuscito (%v)", err)
+		return fmt.Errorf(tr("scaricamento non riuscito (%v)", "download failed (%v)"), err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("scaricamento non riuscito: errore HTTP %d", resp.StatusCode)
+		return fmt.Errorf(tr("scaricamento non riuscito: errore HTTP %d", "download failed: HTTP error %d"), resp.StatusCode)
 	}
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
-		return errors.New("non posso salvare l'aggiornamento")
+		return errors.New(tr("non posso salvare l'aggiornamento", "cannot save the update"))
 	}
 	defer f.Close()
 	h := sha256.New()
@@ -265,29 +265,29 @@ func download(u updState, path string, progress func(int)) error {
 	for {
 		k, err := resp.Body.Read(buf)
 		if n += int64(k); n > u.size {
-			return errors.New("il file scaricato non è quello pubblicato: non l'ho installato")
+			return errors.New(tr("il file scaricato non è quello pubblicato: non l'ho installato", "the downloaded file is not the published one: it was not installed"))
 		}
 		h.Write(buf[:k])
 		if _, e := f.Write(buf[:k]); e != nil {
-			return errors.New("non posso salvare l'aggiornamento: controlla lo spazio su disco")
+			return errors.New(tr("non posso salvare l'aggiornamento: controlla lo spazio su disco", "cannot save the update: check the disk space"))
 		}
 		progress(int(n * 100 / u.size))
 		if err == io.EOF {
 			break
 		}
 		if err != nil {
-			return errors.New("scaricamento interrotto: riprova")
+			return errors.New(tr("scaricamento interrotto: riprova", "download interrupted: try again"))
 		}
 	}
 	if n != u.size || hex.EncodeToString(h.Sum(nil)) != u.sum {
-		return errors.New("il file scaricato non è quello pubblicato: non l'ho installato")
+		return errors.New(tr("il file scaricato non è quello pubblicato: non l'ho installato", "the downloaded file is not the published one: it was not installed"))
 	}
 	return f.Close()
 }
 
 // unpack estrae solo file e cartelle normali, sempre dentro dir.
 func unpack(path, dir string) error {
-	bad := errors.New("l'archivio dell'aggiornamento non è valido")
+	bad := errors.New(tr("l'archivio dell'aggiornamento non è valido", "the update archive is not valid"))
 	z, err := zip.OpenReader(path)
 	if err != nil {
 		return bad
@@ -343,7 +343,7 @@ func swap(old, neu, aside string) error {
 	}
 	if err := os.Rename(neu, old); err != nil {
 		if e := os.Rename(aside, old); e != nil {
-			return fmt.Errorf("la versione precedente è in %s: rimettila tu al suo posto", aside)
+			return fmt.Errorf(tr("la versione precedente è in %s: rimettila tu al suo posto", "the previous version is in %s: put it back in place yourself"), aside)
 		}
 		return err
 	}

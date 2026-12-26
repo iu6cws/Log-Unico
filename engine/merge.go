@@ -169,7 +169,7 @@ func merge(recs []*Rec, tolMin int) []*QSO {
 		var s []string
 		for _, x := range srcOrder {
 			if q.Src[x] > 0 {
-				s = append(s, srcName[x])
+				s = append(s, srcLabel(x))
 			}
 		}
 		q.F["app_logunico_src"] = strings.Join(s, "+")
