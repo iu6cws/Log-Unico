@@ -104,30 +104,30 @@ func sendLoTW(ctx context.Context, tqsl, station string, recs []Fields, dir stri
 	cmd.Stderr, cmd.Stdout = &buf, &buf
 	err := cmd.Run()
 	if ctx.Err() != nil {
-		return "", errors.New("TQSL interrotto: controlla su LoTW › Your Account › Your Activity se il file è arrivato")
+		return "", errors.New(tr("TQSL interrotto: controlla su LoTW › Your Account › Your Activity se il file è arrivato", "TQSL was interrupted: check on LoTW › Your Account › Your Activity whether the file arrived"))
 	}
 	code := 0
 	var ee *exec.ExitError
 	if errors.As(err, &ee) {
 		code = ee.ExitCode()
 	} else if err != nil {
-		return "", fmt.Errorf("TQSL non parte: %v", err)
+		return "", fmt.Errorf(tr("TQSL non parte: %v", "TQSL does not start: %v"), err)
 	}
 	switch code {
 	case 0:
-		return "file firmato e caricato su LoTW", nil
+		return tr("file firmato e caricato su LoTW", "file signed and uploaded to LoTW"), nil
 	case 8:
-		return "TQSL li aveva già caricati tutti", nil
+		return tr("TQSL li aveva già caricati tutti", "TQSL had already uploaded all of them"), nil
 	case 9:
-		return "file caricato; TQSL ha saltato i QSO già inviati o fuori dalle date del certificato", nil
+		return tr("file caricato; TQSL ha saltato i QSO già inviati o fuori dalle date del certificato", "file uploaded; TQSL skipped QSOs already sent or outside the certificate dates"), nil
 	}
-	why := map[int]string{1: "annullato", 2: "LoTW ha rifiutato il file", 3: "risposta inattesa di LoTW", 4: "errore di TQSL", 5: "errore della libreria TQSL",
-		6: "TQSL non apre il file", 7: "TQSL non può scrivere il file", 10: "comando non accettato da TQSL", 11: "nessun collegamento con LoTW"}[code]
+	why := map[int]string{1: tr("annullato", "cancelled"), 2: tr("LoTW ha rifiutato il file", "LoTW rejected the file"), 3: tr("risposta inattesa di LoTW", "unexpected reply from LoTW"), 4: tr("errore di TQSL", "TQSL error"), 5: tr("errore della libreria TQSL", "TQSL library error"),
+		6: tr("TQSL non apre il file", "TQSL cannot open the file"), 7: tr("TQSL non può scrivere il file", "TQSL cannot write the file"), 10: tr("comando non accettato da TQSL", "command not accepted by TQSL"), 11: tr("nessun collegamento con LoTW", "no connection to LoTW")}[code]
 	tail := strings.Join(strings.Fields(buf.String()), " ")
 	if r := []rune(tail); len(r) > 300 {
 		tail = "…" + string(r[len(r)-300:])
 	}
-	return "", fmt.Errorf("LoTW: %s (codice %d) %s", firstOf(why, "errore"), code, tail)
+	return "", fmt.Errorf(tr("LoTW: %s (codice %d) %s", "LoTW: %s (code %d) %s"), firstOf(why, tr("errore", "error")), code, tail)
 }
 
 // ---------- MacLoggerDX (AppleScript importADIF, un QSO alla volta) ----------
@@ -172,7 +172,7 @@ func sendL4(f Fields, port int) error {
 	}
 	defer c.Close()
 	if _, err := c.Write([]byte(wsHeader + adifRecord(mldxSendable(f)))); err != nil {
-		return errors.New("Log4OM non riceve: controlla che sia aperto e che la porta sia giusta")
+		return errors.New(tr("Log4OM non riceve: controlla che sia aperto e che la porta sia giusta", "Log4OM is not receiving: check that it is open and that the port is right"))
 	}
 	return nil
 }
@@ -187,11 +187,11 @@ func sendMLDX(f Fields) error {
 	cmd.Stdin = strings.NewReader("tell application \"MacLoggerDX\" to importADIF " + asQuote(adifRecord(mldxSendable(f))) + "\n")
 	b, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
-		return errors.New("MacLoggerDX non risponde")
+		return errors.New(tr("MacLoggerDX non risponde", "MacLoggerDX is not responding"))
 	}
 	if err != nil {
 		if strings.Contains(string(b), "-1743") {
-			return errors.New("macOS non permette di comandare MacLoggerDX: Impostazioni di Sistema › Privacy e sicurezza › Automazione › Log Unico")
+			return errors.New(tr("macOS non permette di comandare MacLoggerDX: Impostazioni di Sistema › Privacy e sicurezza › Automazione › Log Unico", "macOS does not allow control of MacLoggerDX: System Settings › Privacy & Security › Automation › Log Unico"))
 		}
 		return errors.New("MacLoggerDX: " + strings.TrimSpace(string(b)))
 	}
@@ -259,14 +259,14 @@ func udpPacket(format string, f Fields) []byte {
 
 func dialUDP(host string, port int) (net.Conn, error) {
 	if port < 1 || port > 65535 {
-		return nil, errors.New("porta UDP non valida")
+		return nil, errors.New(tr("porta UDP non valida", "invalid UDP port"))
 	}
 	if ip := groupIP(host); ip != nil {
 		return dialGroup(ip, port)
 	}
 	c, err := net.Dial("udp4", net.JoinHostPort(strings.TrimSpace(host), strconv.Itoa(port)))
 	if err != nil {
-		return nil, fmt.Errorf("UDP: indirizzo non valido (%s:%d)", host, port)
+		return nil, fmt.Errorf(tr("UDP: indirizzo non valido (%s:%d)", "UDP: invalid address (%s:%d)"), host, port)
 	}
 	return c, nil
 }

@@ -1,0 +1,4 @@
+"NSDocumentsFolderUsageDescription" = "Log Unico reads the MacLoggerDX log and saves the final log here.";
+"NSAppleEventsUsageDescription" = "Log Unico adds the missing QSOs to MacLoggerDX when you press Send.";
+"NSRemovableVolumesUsageDescription" = "Log Unico reads the ADIF files you choose.";
+"NSLocalNetworkUsageDescription" = "Log Unico receives and sends QSOs over UDP on your network.";

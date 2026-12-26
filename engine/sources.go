@@ -72,7 +72,7 @@ func mainTable(q querier) (table, kind string, err error) {
 		}
 	}
 	if table == "" {
-		return "", "", errors.New("nel file non c'è la tabella dei QSO di " + mainLog)
+		return "", "", errors.New(tr("nel file non c'è la tabella dei QSO di ", "the file has no QSO table from ") + mainLog)
 	}
 	return table, kind, rows.Err()
 }
@@ -82,9 +82,9 @@ func mainOpen(path string) (*sql.DB, string, string, error) {
 	p := expand(path)
 	if _, err := os.Stat(p); err != nil {
 		if os.IsPermission(err) && osName == "darwin" {
-			return nil, "", "", errors.New("macOS non permette di leggere la cartella Documenti: Impostazioni di Sistema › Privacy e sicurezza › File e cartelle › Log Unico")
+			return nil, "", "", errors.New(tr("macOS non permette di leggere la cartella Documenti: Impostazioni di Sistema › Privacy e sicurezza › File e cartelle › Log Unico", "macOS does not allow reading the Documents folder: System Settings › Privacy & Security › Files and Folders › Log Unico"))
 		}
-		return nil, "", "", fmt.Errorf("log di %s non trovato: %s", mainLog, p)
+		return nil, "", "", fmt.Errorf(tr("log di %s non trovato: %s", "%s log not found: %s"), mainLog, p)
 	}
 	db, err := sql.Open("sqlite", dbURI(p, "mode=ro&_pragma=busy_timeout(5000)&_pragma=query_only(1)"))
 	if err != nil {
@@ -223,9 +223,9 @@ func readADIFile(path string) ([]Fields, error) {
 	b, err := os.ReadFile(expand(path))
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, fmt.Errorf("file non trovato: %s", path)
+			return nil, fmt.Errorf(tr("file non trovato: %s", "file not found: %s"), path)
 		}
-		return nil, fmt.Errorf("non riesco a leggere %s", path)
+		return nil, fmt.Errorf(tr("non riesco a leggere %s", "cannot read %s"), path)
 	}
 	recs := parseADIF(string(b))
 	switch reportKind(b) {
@@ -262,9 +262,9 @@ func cleanErr(site string, err error) error {
 	var ue *url.Error
 	if errors.As(err, &ue) {
 		if ue.Timeout() {
-			return fmt.Errorf("%s: nessuna risposta (tempo scaduto)", site)
+			return fmt.Errorf(tr("%s: nessuna risposta (tempo scaduto)", "%s: no reply (timed out)"), site)
 		}
-		return fmt.Errorf("%s: collegamento non riuscito (%v)", site, ue.Err)
+		return fmt.Errorf(tr("%s: collegamento non riuscito (%v)", "%s: connection failed (%v)"), site, ue.Err)
 	}
 	return fmt.Errorf("%s: %v", site, err)
 }
@@ -284,7 +284,7 @@ func httpDo(site string, req *http.Request, timeout time.Duration) (string, erro
 		return "", cleanErr(site, err)
 	}
 	if resp.StatusCode != 200 {
-		return "", fmt.Errorf("%s: errore HTTP %d", site, resp.StatusCode)
+		return "", fmt.Errorf(tr("%s: errore HTTP %d", "%s: HTTP error %d"), site, resp.StatusCode)
 	}
 	return string(b), nil
 }
@@ -292,7 +292,7 @@ func httpDo(site string, req *http.Request, timeout time.Duration) (string, erro
 func httpGet(site, u string, timeout time.Duration) (string, error) {
 	req, err := http.NewRequest("GET", u, nil)
 	if err != nil {
-		return "", errors.New(site + ": indirizzo non valido")
+		return "", errors.New(site + tr(": indirizzo non valido", ": invalid address"))
 	}
 	return httpDo(site, req, timeout)
 }
@@ -305,7 +305,7 @@ func htmlText(s string) string {
 		t = string(r[:160]) + "…"
 	}
 	if t == "" {
-		t = "risposta vuota"
+		t = tr("risposta vuota", "empty reply")
 	}
 	return t
 }
@@ -487,9 +487,9 @@ func fetchQRZ(key string, after int, progress func(int), stopped func() bool) ([
 func qrzError(r map[string]string) error {
 	m := r["REASON"]
 	if r["RESULT"] == "AUTH" || strings.Contains(strings.ToLower(m), "invalid api key") {
-		return errors.New("QRZ: chiave API non accettata o abbonamento QRZ non attivo (" + firstOf(m, r["RESULT"]) + ")")
+		return errors.New(tr("QRZ: chiave API non accettata o abbonamento QRZ non attivo (", "QRZ: API key not accepted or QRZ subscription not active (") + firstOf(m, r["RESULT"]) + ")")
 	}
-	return errors.New("QRZ: " + firstOf(m, r["RESULT"], "risposta non riconosciuta"))
+	return errors.New("QRZ: " + firstOf(m, r["RESULT"], tr("risposta non riconosciuta", "reply not recognized")))
 }
 
 func firstOf(s ...string) string {
@@ -609,7 +609,7 @@ func parseN1MM(d []byte) []Fields {
 
 func listenUDP(addr string, port int, own *atomic.Int32, got func([]Fields)) (io.Closer, error) {
 	if port < 1 || port > 65535 {
-		return nil, errors.New("porta UDP non valida")
+		return nil, errors.New(tr("porta UDP non valida", "invalid UDP port"))
 	}
 	var c *net.UDPConn
 	var err error
@@ -618,7 +618,7 @@ func listenUDP(addr string, port int, own *atomic.Int32, got func([]Fields)) (io
 			return nil, err
 		}
 	} else if c, err = net.ListenUDP("udp4", &net.UDPAddr{Port: port}); err != nil {
-		return nil, fmt.Errorf("la porta UDP %d è già usata da un altro programma", port)
+		return nil, fmt.Errorf(tr("la porta UDP %d è già usata da un altro programma", "UDP port %d is already used by another program"), port)
 	}
 	go func() {
 		buf := make([]byte, 65536)

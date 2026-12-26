@@ -71,7 +71,7 @@ func (g *groupConn) Write(b []byte) (int, error) {
 func dialGroup(ip net.IP, port int) (net.Conn, error) {
 	c, err := net.ListenUDP("udp4", &net.UDPAddr{})
 	if err != nil {
-		return nil, fmt.Errorf("multicast %s:%d non raggiungibile", ip, port)
+		return nil, fmt.Errorf(tr("multicast %s:%d non raggiungibile", "multicast %s:%d is not reachable"), ip, port)
 	}
 	p := ipv4.NewPacketConn(c)
 	p.SetMulticastTTL(1)

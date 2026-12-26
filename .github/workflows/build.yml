@@ -34,6 +34,9 @@ jobs:
           "os=$($s.os) version=$($s.version) udp=$($s.udpOn) $($s.udpErr) out=$($s.settings.outDir)"
           "log: $($s.main) qso=$($s.src.mldx.count) path=$($s.mainPath) err=$($s.src.mldx.err)"
           if ($s.main -ne "Log4OM" -or $s.src.mldx.count -ne 3) { throw "Log4OM log not read" }
+          $p = (Invoke-WebRequest $u -UseBasicParsing).Content
+          "language: $($s.lang)"
+          if ($s.lang -ne "en" -or -not $p.Contains('<html lang="en"')) { throw "an English Windows must open the app in English" }
           $w = Get-Process | Where-Object { $_.MainWindowTitle -like "*Log Unico*" }
           $w | Format-Table Name, MainWindowTitle
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -122,6 +125,8 @@ jobs:
           test -n "$NEW" && test "$NEW" != "$OLD"
           test "$(pgrep -x logunico-engine | wc -l)" -eq 1
           test -d "$D/aggiornamento/precedente/Log Unico.app"
+          test "$(defaults read it.iu6cws.LogUnico lingua)" = "en" && echo "language: en"
+          test -f "$APP/Contents/Resources/en.lproj/InfoPlist.strings"
           test ! -e "/Applications/.LogUnico-precedente.app"
           codesign --verify --deep --strict "$APP"
           echo "updated and reopened correctly"
