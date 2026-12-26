@@ -18,6 +18,9 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// mainLog è il programma di log principale su questo sistema.
+var mainLog = "MacLoggerDX"
+
 const (
 	osName    = runtime.GOOS
 	ownWindow = false // su Mac la finestra è quella dell'app Swift
@@ -25,6 +28,7 @@ const (
 
 func defaultDataDir() string { return "~/Library/Application Support/LogUnico" }
 func defaultMLDX() string    { return "~/Documents/MLDX_Logs/MacLoggerDX.sql" }
+func findMain() string       { return "" }
 func defaultOutDir() string  { return "~/Documents/Log Unico" }
 
 func logCandidates() []string {
@@ -200,3 +204,5 @@ func installUpdate(dir, prev, version string, _ *app) (func() error, error) {
 
 // cleanUpdate toglie la copia estratta durante l'ultimo aggiornamento.
 func cleanUpdate(dir string) { os.RemoveAll(filepath.Join(dir, "aggiornamento", "nuova")) }
+
+func l4Running() bool { return true }

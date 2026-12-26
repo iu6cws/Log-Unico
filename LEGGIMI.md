@@ -4,12 +4,12 @@ App per Mac (Apple Silicon) e per Windows 10/11 che legge i tuoi log da più sor
 
 ## Installazione su Windows
 
-Scarica `LogUnico-1.5.0-Windows-x64.zip` dalla pagina Releases di GitHub, estrai la cartella e apri `Log Unico.exe`. Non c'è niente da installare: la finestra usa Microsoft Edge (o Chrome).
+Scarica `LogUnico-1.6.0-Windows-x64.zip` dalla pagina Releases di GitHub, estrai la cartella e apri `Log Unico.exe`. Non c'è niente da installare: la finestra usa Microsoft Edge (o Chrome).
 
 - Se compare SmartScreen, scegli "Ulteriori informazioni" e poi "Esegui comunque": il programma non è firmato.
 - Se il firewall lo chiede, consenti le reti private, altrimenti l'UDP non riceve.
 - Per LoTW serve TQSL installato.
-- MacLoggerDX esiste solo per Mac, quindi su Windows non compare.
+- Al posto di MacLoggerDX l'app usa Log4OM 2 (vedi sotto).
 - Le password sono cifrate da Windows per il tuo utente. I dati di lavoro stanno in `%LOCALAPPDATA%\LogUnico`.
 - In multicast, se un altro programma ascolta la stessa porta senza multicast, uno dei due può non ricevere: fai usare a tutti il gruppo 224.0.0.1.
 
@@ -26,7 +26,8 @@ Poi trascina "Log Unico.app" in Applicazioni. Se manca la cartella `motore`, ser
 
 | Sorgente | Come legge |
 |---|---|
-| MacLoggerDX | Il suo database |
+| MacLoggerDX (Mac) | Il suo database |
+| Log4OM 2 (Windows) | Il suo database SQLite, trovato da solo |
 | WSJT-X e simili | Il file `wsjtx_log.adi`. Per Aurora indica il percorso in Impostazioni |
 | UDP | Multicast 224.0.0.1:2237, insieme agli altri programmi, oppure una porta diretta. Formati WSJT-X, JTDX, N1MM, ADIF. I QSO ricevuti restano salvati |
 | File ADIF | Trascinali nella finestra |
@@ -42,16 +43,23 @@ Poi trascina "Log Unico.app" in Applicazioni. Se manca la cartella `motore`, ser
 
 | Log | QSO mancanti | Dati mancanti nei QSO già presenti |
 |---|---|---|
-| MacLoggerDX | Sì, con il programma aperto | Sì, con il programma chiuso: solo caselle vuote, dopo una copia del log |
+| MacLoggerDX (Mac) | Sì, con il programma aperto | Sì, con il programma chiuso: solo caselle vuote, dopo una copia del log |
+| Log4OM 2 (Windows) | Sì, via UDP con il programma aperto | Sì, con il programma chiuso: solo caselle vuote, dopo una copia del log |
 | QRZ | Sì | Sì, solo per i QSO non ancora confermati |
 | LoTW | Sì, con TQSL | No: LoTW non lo permette |
 | File .adi indicati in Impostazioni (WSJT-X, Aurora) | Sì | Sì, dopo una copia del file |
 | eQSL | No: solo lettura | No |
 
+## Log4OM 2 (Windows)
+
+- **Lettura**: l'app trova da sola il database SQLite usato da Log4OM e lo apre in sola lettura. Se non lo trova, scrivi il percorso in Impostazioni. I database MySQL non si leggono: esporta un file ADIF.
+- **QSO mancanti**: arrivano a Log4OM via UDP. In Log4OM apri Settings › Program Configuration › Software integration › Connections e aggiungi una connessione UDP INBOUND di tipo ADIF_MESSAGE sulla porta 2235. L'app controlla nel log che il primo QSO sia arrivato, poi ricontrolla ogni 20.
+- **Dati mancanti** (locatore, nome, rapporti, conferme LoTW ed eQSL): solo nelle caselle vuote, con Log4OM chiuso e dopo una copia del database.
+
 ## Regole di unione
 
 - Stesso QSO = stesso nominativo, stessa banda, modo compatibile, orario entro 5 minuti (si cambia in Impostazioni). Per eQSL valgono 30 minuti.
-- I dati vengono presi nell'ordine: MacLoggerDX, WSJT-X, UDP, file, QRZ, LoTW, eQSL. Le sorgenti seguenti riempiono solo i campi vuoti; le conferme si sommano.
+- I dati vengono presi nell'ordine: MacLoggerDX o Log4OM, WSJT-X, UDP, file, QRZ, LoTW, eQSL. Le sorgenti seguenti riempiono solo i campi vuoti; le conferme si sommano.
 - I record nati da un'importazione eQSL si riconoscono perché manca il rapporto ricevuto e la frequenza è generica (14.100, 7.040, 21.150...). Se esiste il QSO vero, vince quello. Se sono soli, restano nel file ADI con `APP_LOGUNICO_DA_EQSL` = Y, ma non vengono mandati a nessuno in automatico.
 
 ## Destinazioni

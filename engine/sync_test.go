@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -108,8 +109,8 @@ func TestCompleteQRZ(t *testing.T) {
 	}
 }
 
-func dump(t *testing.T, p string) (map[int64]map[string]any, int) {
-	db, tab, err := mldxOpen(p)
+func dump(t *testing.T, p string) (map[string]map[string]any, int) {
+	db, tab, _, err := mainOpen(p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +118,7 @@ func dump(t *testing.T, p string) (map[int64]map[string]any, int) {
 	rows, _ := db.Query(`SELECT * FROM "` + tab + `"`)
 	defer rows.Close()
 	cols, _ := rows.Columns()
-	out := map[int64]map[string]any{}
+	out := map[string]map[string]any{}
 	for rows.Next() {
 		v, q := make([]any, len(cols)), make([]any, len(cols))
 		for i := range v {
@@ -128,7 +129,11 @@ func dump(t *testing.T, p string) (map[int64]map[string]any, int) {
 		for i, c := range cols {
 			m[c] = v[i]
 		}
-		out[m["pk"].(int64)] = m
+		if id, ok := m["qsoid"].(string); ok {
+			out[id] = m
+		} else {
+			out[strconv.FormatInt(m["pk"].(int64), 10)] = m
+		}
 	}
 	return out, len(cols)
 }
@@ -186,7 +191,7 @@ func TestVeroCompleta(t *testing.T) {
 				continue
 			}
 			if strings.TrimSpace(o) != "" {
-				t.Fatalf("casella piena modificata: pk %d %s %v -> %v", pk, c, v, n)
+				t.Fatalf("casella piena modificata: pk %s %s %v -> %v", pk, c, v, n)
 			}
 		}
 	}
@@ -199,7 +204,7 @@ func TestVeroCompleta(t *testing.T) {
 	defer db.Close()
 	db.SetMaxOpenConns(1)
 	db.Exec("BEGIN EXCLUSIVE")
-	if _, err := fillMLDX(a.set.MLDXPath, func(*sql.Tx, string, map[string]bool) error { return nil }); err == nil {
+	if _, err := fillMain(a.set.MLDXPath, func(*sql.Tx, string, string, map[string]bool) error { return nil }); err == nil {
 		t.Fatal("doveva rifiutare")
 	}
 }

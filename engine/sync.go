@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -165,7 +166,7 @@ func (a *app) localStamps() map[string]string {
 	if a.set.WSJTXPath == "" {
 		w = logCandidates()
 	}
-	return map[string]string{"mldx": stamp(a.set.MLDXPath), "wsjtx": stamp(w...), "file": stamp(a.set.Files...)}
+	return map[string]string{"mldx": stamp(mainPath(a.set)), "wsjtx": stamp(w...), "file": stamp(a.set.Files...)}
 }
 
 // syncLoop tiene allineato il log finale: rilegge i log locali appena cambiano e i siti ogni tot ore.
@@ -239,6 +240,20 @@ func (a *app) gaps(q *QSO, dest string) Fields {
 	}
 	switch dest {
 	case "mldx":
+		if r.L4 {
+			for k, col := range l4Cols {
+				if a.cols[col] && r.F[k] == "" && q.F[k] != "" {
+					add(k, q.F[k])
+				}
+			}
+			if !r.NoC && r.F["lotw_qsl_rcvd"] != "Y" && q.ConfL != "" {
+				add("+LOTW", q.ConfL)
+			}
+			if !r.NoC && r.F["eqsl_qsl_rcvd"] != "Y" && q.ConfE {
+				add("+EQSL", q.F["eqsl_qslrdate"])
+			}
+			break
+		}
 		for k := range mldxCols {
 			if r.F[k] == "" && q.F[k] != "" {
 				add(k, q.F[k])
@@ -295,10 +310,10 @@ func (a *app) completeMLDX(j *job, set Settings) (bool, string) {
 	if e := a.srcErr("mldx"); e != "" {
 		return false, e
 	}
-	path := expand(set.MLDXPath)
+	path := expand(mainPath(set))
 	for _, x := range []string{"-wal", "-journal"} {
 		if st, err := os.Stat(path + x); err == nil && st.Size() > 0 {
-			return false, "MacLoggerDX non ha chiuso bene il suo log: aprilo, chiudilo e riprova"
+			return false, mainLog + " non ha chiuso bene il suo log: aprilo, chiudilo e riprova"
 		}
 	}
 	type item struct {
@@ -318,11 +333,16 @@ func (a *app) completeMLDX(j *job, set Settings) (bool, string) {
 	if len(items) == 0 {
 		return true, "Niente da completare"
 	}
-	bak := filepath.Join(expand(set.OutDir), "Backup", "MacLoggerDX_"+time.Now().Format("2006-01-02_150405")+".sql")
+	bak := filepath.Join(expand(set.OutDir), "Backup", mainLog+"_"+time.Now().Format("2006-01-02_150405")+filepath.Ext(path))
 	if err := copyFile(path, bak); err != nil {
 		return false, "Non ho toccato nulla: copia di sicurezza non riuscita"
 	}
-	n, err := fillMLDX(path, func(tx *sql.Tx, table string, has map[string]bool) error {
+	n, err := fillMain(path, func(tx *sql.Tx, table, kind string, has map[string]bool) error {
+		id, callCol := "pk", "call"
+		if kind == kindL4 {
+			id, callCol = "qsoid", "callsign"
+		}
+		where := ` WHERE "` + id + `"=? AND upper(trim("` + callCol + `"))=?`
 		for _, it := range items {
 			a.mu.Lock()
 			stop := j.stop
@@ -334,19 +354,28 @@ func (a *app) completeMLDX(j *job, set Settings) (bool, string) {
 				if !has[col] {
 					return nil
 				}
-				_, err := tx.Exec(`UPDATE "`+table+`" SET "`+col+`"=? WHERE pk=? AND upper(trim(call))=? AND ("`+col+`" IS NULL OR trim("`+col+`")='')`, val, it.pk, it.call)
+				_, err := tx.Exec(`UPDATE "`+table+`" SET "`+col+`"=?`+where+` AND ("`+col+`" IS NULL OR trim("`+col+`")='')`, val, key(kind, it.pk), it.call)
 				return err
 			}
 			for k, v := range it.f {
 				var err error
 				switch {
+				case kind == kindL4 && strings.HasPrefix(k, "+"):
+					var old sql.NullString
+					if err = tx.QueryRow(`SELECT qsoconfirmations FROM "`+table+`"`+where, key(kind, it.pk), it.call).Scan(&old); err == nil {
+						if s, ok := l4Confirm(old.String, k[1:], v); ok {
+							_, err = tx.Exec(`UPDATE "`+table+`" SET qsoconfirmations=?`+where, s, key(kind, it.pk), it.call)
+						}
+					}
+				case kind == kindL4:
+					err = set(l4Cols[k], v)
 				case k == "name":
 					w := strings.SplitN(v, " ", 2)
 					if err = set("first_name", w[0]); err == nil && len(w) > 1 {
 						err = set("last_name", w[1])
 					}
 				case strings.HasPrefix(k, "+"):
-					_, err = tx.Exec(`UPDATE "`+table+`" SET qsl_received = CASE WHEN qsl_received IS NULL OR trim(qsl_received)='' THEN ? ELSE qsl_received || ', ' || ? END WHERE pk=? AND upper(trim(call))=?`, v, v, it.pk, it.call)
+					_, err = tx.Exec(`UPDATE "`+table+`" SET qsl_received = CASE WHEN qsl_received IS NULL OR trim(qsl_received)='' THEN ? ELSE qsl_received || ', ' || ? END`+where, v, v, it.pk, it.call)
 				default:
 					err = set(mldxCols[k], v)
 				}
@@ -366,18 +395,25 @@ func (a *app) completeMLDX(j *job, set Settings) (bool, string) {
 		j.OK = 0
 		a.mu.Unlock()
 		if errors.Is(err, errStopped) {
-			return true, "Fermato: il log di MacLoggerDX è rimasto com'era"
+			return true, "Fermato: il log di " + mainLog + " è rimasto com'era"
 		}
-		return false, "Il log di MacLoggerDX è rimasto com'era: " + err.Error()
+		return false, "Il log di " + mainLog + " è rimasto com'era: " + err.Error()
 	}
 	a.read("mldx")
 	return true, fmt.Sprintf("Completati %d QSO su %d nel log. Copia di prima: %s", len(items), n, bak)
 }
 
-// fillMLDX esegue le modifiche in un'unica transazione: o tutte o nessuna.
-func fillMLDX(path string, work func(*sql.Tx, string, map[string]bool) error) (int, error) {
-	u := url.URL{Scheme: "file", Path: path, RawQuery: "mode=rw&_txlock=exclusive&_pragma=busy_timeout(3000)"}
-	db, err := sql.Open("sqlite", u.String())
+// key: Log4OM usa un identificativo di testo.
+func key(kind string, pk int64) any {
+	if kind == kindL4 {
+		return strconv.FormatInt(pk, 10)
+	}
+	return pk
+}
+
+// fillMain esegue le modifiche in un'unica transazione: o tutte o nessuna.
+func fillMain(path string, work func(tx *sql.Tx, table, kind string, has map[string]bool) error) (int, error) {
+	db, err := sql.Open("sqlite", dbURI(path, "mode=rw&_txlock=exclusive&_pragma=busy_timeout(3000)"))
 	if err != nil {
 		return 0, err
 	}
@@ -388,8 +424,8 @@ func fillMLDX(path string, work func(*sql.Tx, string, map[string]bool) error) (i
 		return 0, errors.New("il log è in uso da un altro programma")
 	}
 	defer tx.Rollback()
-	var table string
-	if err := tx.QueryRow("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'qso_table%' ORDER BY name DESC").Scan(&table); err != nil {
+	table, kind, err := mainTable(tx)
+	if err != nil {
 		return 0, err
 	}
 	count := func() (n int, err error) {
@@ -408,10 +444,13 @@ func fillMLDX(path string, work func(*sql.Tx, string, map[string]bool) error) (i
 	for rows.Next() {
 		var c string
 		rows.Scan(&c)
+		if kind == kindL4 {
+			c = strings.ToLower(c)
+		}
 		has[c] = true
 	}
 	rows.Close()
-	if err := work(tx, table, has); err != nil {
+	if err := work(tx, table, kind, has); err != nil {
 		return 0, err
 	}
 	var ok string

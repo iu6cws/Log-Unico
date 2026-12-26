@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strings"
 	"syscall"
 	"time"
 	"unsafe"
@@ -16,6 +17,9 @@ import (
 
 	"golang.org/x/sys/windows"
 )
+
+// mainLog è il programma di log principale su questo sistema.
+var mainLog = "Log4OM"
 
 const osName = "windows"
 
@@ -30,7 +34,10 @@ func appData(local bool) string {
 }
 
 func defaultDataDir() string { return filepath.Join(appData(true), "LogUnico") }
-func defaultMLDX() string    { return "" } // MacLoggerDX esiste solo per Mac
+func defaultMLDX() string    { return "" } // vuoto = cercato da solo
+
+// findMain cerca il log aperto in Log4OM, leggendone la configurazione.
+func findMain() string { return l4Pick(l4Candidates(filepath.Join(appData(false), "Log4OM2"))) }
 
 func defaultOutDir() string {
 	d, err := windows.KnownFolderPath(windows.FOLDERID_Documents, 0) // vale anche con Documenti su OneDrive
@@ -256,4 +263,22 @@ func cleanUpdate(dir string) {
 		}
 		time.Sleep(time.Second)
 	}
+}
+
+// l4Running dice se Log4OM è aperto.
+func l4Running() bool {
+	h, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return false
+	}
+	defer windows.CloseHandle(h)
+	var e windows.ProcessEntry32
+	e.Size = uint32(unsafe.Sizeof(e))
+	for err = windows.Process32First(h, &e); err == nil; err = windows.Process32Next(h, &e) {
+		n := strings.ToLower(windows.UTF16ToString(e.ExeFile[:]))
+		if strings.HasPrefix(n, "log4om") || strings.HasPrefix(n, "l4ong") {
+			return true
+		}
+	}
+	return false
 }

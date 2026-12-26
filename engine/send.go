@@ -141,7 +141,7 @@ var osascript = "/usr/bin/osascript"
 
 var mldxRunning = func() bool {
 	if runtime.GOOS != "darwin" {
-		return true
+		return l4Running()
 	}
 	return exec.Command("/usr/bin/pgrep", "-x", "MacLoggerDX").Run() == nil
 }
@@ -155,6 +155,30 @@ func mldxSendable(f Fields) Fields {
 	}
 	return o
 }
+
+// sendMain aggiunge un QSO al log principale tramite il programma stesso, mai scrivendo nel suo database.
+func sendMain(f Fields, port int) error {
+	if mainLog == "Log4OM" {
+		return sendL4(f, port)
+	}
+	return sendMLDX(f)
+}
+
+// sendL4 usa il collegamento "UDP INBOUND, ADIF_MESSAGE" di Log4OM.
+func sendL4(f Fields, port int) error {
+	c, err := dialUDP("127.0.0.1", port)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	if _, err := c.Write([]byte(wsHeader + adifRecord(mldxSendable(f)))); err != nil {
+		return errors.New("Log4OM non riceve: controlla che sia aperto e che la porta sia giusta")
+	}
+	return nil
+}
+
+// Intestazione che WSJT-X mette davanti al QSO.
+const wsHeader = "\n<adif_ver:5>3.1.0\n<programid:8>LogUnico\n<EOH>\n"
 
 func sendMLDX(f Fields) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
@@ -227,7 +251,7 @@ func udpPacket(format string, f Fields) []byte {
 		return w.Bytes()
 	case "wsjtx12":
 		w := wsHead(12)
-		w.str("\n<adif_ver:5>3.1.0\n<programid:8>LogUnico\n<EOH>\n" + adifRecord(clean))
+		w.str(wsHeader + adifRecord(clean))
 		return w.Bytes()
 	}
 	return []byte(adifRecord(clean))

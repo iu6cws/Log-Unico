@@ -19,6 +19,9 @@ jobs:
       - run: go vet . && go test -v .
         working-directory: engine
       - run: bash compila-windows.sh
+      - name: Prepare a Log4OM database for the test
+        working-directory: engine
+        run: LOG4OM_DEMO="$(cygpath -w "$RUNNER_TEMP")" go test -count=1 -run TestL4Demo -v .
       - name: Open the app and take a screenshot
         shell: pwsh
         run: |
@@ -29,6 +32,8 @@ jobs:
           $t = $u.Split("=")[1]; $b = $u.Split("?")[0]
           $s = Invoke-RestMethod "$($b)api/state" -Headers @{ "X-Token" = $t }
           "os=$($s.os) version=$($s.version) udp=$($s.udpOn) $($s.udpErr) out=$($s.settings.outDir)"
+          "log: $($s.main) qso=$($s.src.mldx.count) path=$($s.mainPath) err=$($s.src.mldx.err)"
+          if ($s.main -ne "Log4OM" -or $s.src.mldx.count -ne 3) { throw "Log4OM log not read" }
           $w = Get-Process | Where-Object { $_.MainWindowTitle -like "*Log Unico*" }
           $w | Format-Table Name, MainWindowTitle
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing

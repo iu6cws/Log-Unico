@@ -9,11 +9,13 @@ import (
 
 // Sorgenti, in ordine di precedenza: a parità di campo vince la prima.
 var srcOrder = []string{"mldx", "wsjtx", "udp", "file", "qrz", "lotw", "eqsl"}
-var srcName = map[string]string{"mldx": "MacLoggerDX", "wsjtx": "WSJT-X", "udp": "UDP", "file": "File ADIF", "qrz": "QRZ", "lotw": "LoTW", "eqsl": "eQSL"}
+var srcName = map[string]string{"mldx": mainLog, "wsjtx": "WSJT-X", "udp": "UDP", "file": "File ADIF", "qrz": "QRZ", "lotw": "LoTW", "eqsl": "eQSL"}
 
 type Rec struct {
 	F    Fields
-	PK   int64 // riga nel database di MacLoggerDX
+	PK   int64 // riga nel database del log principale
+	L4   bool  // record di Log4OM
+	NoC  bool  // Log4OM: senza elenco delle conferme, non si può completare
 	Src  string
 	T    int64
 	Weak bool // nato da un'importazione eQSL: ora, frequenza e RST sono del corrispondente
@@ -60,7 +62,10 @@ func newRec(f Fields, src string) (*Rec, bool) {
 	}
 	r := &Rec{F: f, Src: src, T: t}
 	r.PK, _ = strconv.ParseInt(f["_pk"], 10, 64)
-	delete(f, "_pk")
+	r.L4, r.NoC = f["_l4"] != "", f["_noconf"] != ""
+	for _, k := range []string{"_pk", "_l4", "_noconf"} {
+		delete(f, k)
+	}
 	switch src {
 	case "eqsl":
 		r.Weak = true
@@ -71,7 +76,7 @@ func newRec(f Fields, src string) (*Rec, bool) {
 			break
 		}
 		// Firma dell'importazione eQSL: manca il rapporto ricevuto e la frequenza è generica.
-		if f["rst_rcvd"] == "" && f["rst_sent"] != "" && isGeneric(f) {
+		if !r.L4 && f["rst_rcvd"] == "" && f["rst_sent"] != "" && isGeneric(f) {
 			r.Weak = true
 			f["app_logunico_da_eqsl"] = "Y"
 			f["rst_rcvd"] = f["rst_sent"] // il loro RST_SENT è il rapporto che hai ricevuto tu

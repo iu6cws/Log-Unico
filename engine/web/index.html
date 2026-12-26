@@ -106,10 +106,10 @@ fieldset .hint{grid-column:2;color:var(--mute);font-size:12px;margin-top:-4px}
 <input type="file" id="file" multiple hidden>
 <script>
 const T=new URLSearchParams(location.search).get('t'),$=i=>document.getElementById(i)
-let S=[['mldx','M','MacLoggerDX'],['wsjtx','W','WSJT-X'],['udp','U','UDP'],['file','F','File ADIF'],['qrz','Q','QRZ'],['lotw','L','LoTW'],['eqsl','e','eQSL']]
+let MX='MacLoggerDX',S=[['mldx','M',MX],['wsjtx','W','WSJT-X'],['udp','U','UDP'],['file','F','File ADIF'],['qrz','Q','QRZ'],['lotw','L','LoTW'],['eqsl','e','eQSL']]
 const FL={mldx:1,qrz:2,lotw:4,dup:8,weak:16,chk:32,conf:64}
 const ALL=S;let WIN=false
-let FILT=[['all','Tutti i QSO'],['mldx','Mancano in MacLoggerDX'],['qrz','Mancano in QRZ'],['lotw','Mancano in LoTW'],['dup','Doppioni in MacLoggerDX'],['weak','Nati da eQSL'],['chk','Vicini nel tempo, da controllare'],['conf','Confermati']]
+let FILT=[['all','Tutti i QSO'],['mldx','Mancano in '+MX],['qrz','Mancano in QRZ'],['lotw','Mancano in LoTW'],['dup','Doppioni in '+MX],['weak','Nati da eQSL'],['chk','Vicini nel tempo, da controllare'],['conf','Confermati']]
 let st=null,rows=[],view=[],rev=-1,flt='all',lastJob=''
 const n=x=>(x||0).toLocaleString('it-IT',{useGrouping:'always'}),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const when=t=>{const d=new Date(t*1e3),o=d.toDateString()==new Date().toDateString();return o?'oggi alle '+d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('it-IT')+' alle '+d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}
@@ -149,7 +149,7 @@ function drawSrc(){
   if(s.err)info=`<div class="info err">${esc(s.err)}</div>`
   else if(s.busy)info=`<div class="info">Lettura in corso${s.prog?': '+n(s.prog)+' QSO':''}</div>`
   else if(k=='udp')info=st.udpErr?`<div class="info err">${esc(st.udpErr)}</div>`:`<div class="info">${st.udpOn?'In ascolto su '+(x.udpMulti?esc(x.udpAddr)+':'+x.udpPort+' (multicast)':'porta '+x.udpPort):'Ascolto spento'}${s.count?', ultimo '+when(s.at):''}</div>`
-  else if(!s.at)info=`<div class="info">${{wsjtx:'Nessun log trovato: indicalo in Impostazioni',file:'Trascina qui un file .adi',qrz:'Serve la chiave API',lotw:'Servono utente e password',eqsl:'Servono utente e password'}[k]&&!(k=='qrz'&&st.secrets.qrzKey||k=='lotw'&&st.secrets.lotwPass||k=='eqsl'&&st.secrets.eqslPass)?{wsjtx:'Nessun log trovato: indicalo in Impostazioni',file:'Trascina qui un file .adi',qrz:'Serve la chiave API',lotw:'Servono utente e password',eqsl:'Servono utente e password'}[k]:'Non ancora letto'}</div>`
+  else if(!s.at)info=`<div class="info">${{mldx:'x',wsjtx:'x',file:'x',qrz:'x',lotw:'x',eqsl:'x'}[k]&&!(k=='qrz'&&st.secrets.qrzKey||k=='lotw'&&st.secrets.lotwPass||k=='eqsl'&&st.secrets.eqslPass)?{mldx:'Nessun log trovato: indicalo in Impostazioni',wsjtx:'Nessun log trovato: indicalo in Impostazioni',file:'Trascina qui un file .adi',qrz:'Serve la chiave API',lotw:'Servono utente e password',eqsl:'Servono utente e password'}[k]:'Non ancora letto'}</div>`
   else info=`<div class="info">Letto ${when(s.at)}${s.bad?', '+n(s.bad)+' record incompleti saltati':''}</div>`
   if(k=='file'&&st.imports.length)info+=st.imports.map(f=>`<div class="info">${esc(f)} <button class="text" data-un="${esc(f)}" title="Togli questo file dal log unico">Togli</button></div>`).join('')
   const need={qrz:!st.secrets.qrzKey,lotw:!st.secrets.lotwPass||!x.lotwUser,eqsl:!st.secrets.eqslPass||!x.eqslUser}[k]
@@ -166,13 +166,13 @@ function drawDst(){
  const box=(d,name,extra,fx)=>{const m=st.missing[d]
   return `<div class="card"><div class="top"><span class="name">${name}</span></div><div class="big ${m?'':'zero'}">${n(m)}</div><div class="info">${m==1?'QSO manca':'QSO mancano'}${extra||''}</div>${on(d)?'':`<div class="row"><button class="main" data-send="${d}" ${busy||!m?'disabled':''}>Manda</button><button data-one="${d}" ${busy||!m?'disabled':''} title="Manda solo il QSO più recente, per provare">Prova con 1</button><button class="text" data-miss="${d}" ${m?'':'disabled'}>Solo file</button></div>${fx||''}`}${jobBox(d)}${jobBox(d+'+')}</div>`}
  const fm={wsjtx5:'WSJT-X, QSO Logged',wsjtx12:'WSJT-X, Logged ADIF',adif:'testo ADIF'}[x.outFormat]
- put('dst',(WIN?'':box('mldx','MacLoggerDX','',fixRow('mldx',st.mldxOpen?'. Per completarli chiudi MacLoggerDX':'')))+box('qrz','QRZ',st.src.qrz.at?'':'. Stima: leggi QRZ prima di mandare',fixRow('qrz'))+box('lotw','LoTW',st.src.lotw.at?'':WIN?'. Leggi LoTW prima di mandare':'. Stima dalle note di MacLoggerDX: leggi LoTW per il numero esatto')+
+ put('dst',(WIN&&!st.src.mldx.at&&!st.src.mldx.err?'':box('mldx',MX,'',fixRow('mldx',st.mldxOpen?'. Per completarli chiudi '+MX:'')))+box('qrz','QRZ',st.src.qrz.at?'':'. Stima: leggi QRZ prima di mandare',fixRow('qrz'))+box('lotw','LoTW',st.src.lotw.at?'':st.src.mldx.at?'. Stima dalle note di '+MX+': leggi LoTW per il numero esatto':'. Leggi LoTW prima di mandare')+
  (st.logFiles.length?`<div class="card"><div class="top"><span class="name">File di log</span></div><div class="info">${st.logFiles.map(f=>esc(f.split(/[\\/]/).pop())).join(', ')}</div>${running('files')?'':`<div class="row"><button data-fix="files" ${busy?'disabled':''}>Aggiungi i dati mancanti</button></div>`}${jobBox('files')}</div>`:'')+
  `<div class="card"><div class="top"><span class="name">UDP</span></div><div class="info">${esc(x.outHost)}:${x.outPort}${isMc(x.outHost)?' (multicast)':''}, formato ${fm}. Manda i QSO mostrati ora nell'elenco.</div>${st.job&&st.job.busy&&st.job.dest=='udp'?'':`<div class="row"><button class="main" data-udp ${busy||!view.length?'disabled':''}>Manda ${n(view.length)}</button><button data-udp1 ${busy||!view.length?'disabled':''}>Prova con 1</button></div>`}${jobBox('udp')}</div>`)}
 
 function drawHead(){
  $('tot').textContent=n(st.total)
- $('sub').textContent=st.raw?`da ${n(st.raw)} record letti${st.dups?`, ${n(st.dups)} QSO con copie doppie in MacLoggerDX`:''}`:'Leggi una sorgente per cominciare'
+ $('sub').textContent=st.raw?`da ${n(st.raw)} record letti${st.dups?`, ${n(st.dups)} QSO con copie doppie in ${MX}`:''}`:'Leggi una sorgente per cominciare'
  const f=st.final;$('fin').textContent=f.msg||(f.at?'Aggiornato '+when(f.at)+(x0().autoSync?', si aggiorna da solo':''):x0().autoSync?'Il file si crea da solo tra poco':'')
  $('fin').style.color=f.msg?'var(--bad)':''
  const c={all:st.total,mldx:st.missing.mldx,qrz:st.missing.qrz,lotw:st.missing.lotw,dup:st.dups}
@@ -197,25 +197,25 @@ function drawRows(){
 
 let ticking=false
 async function tick(){if(ticking)return;ticking=true
- try{st=await api('state');if(myVer&&myVer!=st.version){location.reload();return}myVer=st.version;if(st.os=='windows'&&!WIN){WIN=true;S=ALL.slice(1);FILT=FILT.filter(f=>f[0]!='mldx'&&f[0]!='dup')}drawUpd();drawHead();drawSrc();drawDst()
+ try{st=await api('state');if(myVer&&myVer!=st.version){location.reload();return}myVer=st.version;if(st.os=='windows'&&!WIN){WIN=true;MX=st.main;S[0]=['mldx','4',MX];FILT=FILT.map(f=>[f[0],f[1].replace('MacLoggerDX',MX)])}drawUpd();drawHead();drawSrc();drawDst()
   if(st.rev!=rev){const r=await api('qsos');rev=r.rev;rows=r.rows;const t=$('body').scrollTop;filter();$('body').scrollTop=t;drawRows()}
  }catch(e){$('sub').textContent=st&&st.upd&&st.upd.busy?'Riapro Log Unico con la versione nuova':'Il motore si è fermato: chiudi e riapri Log Unico'}finally{ticking=false}}
 
 async function send(dest,limit){
- const x=st.settings,name={mldx:'MacLoggerDX',qrz:'QRZ',lotw:'LoTW',udp:'UDP'}[dest]
+ const x=st.settings,name={mldx:MX,qrz:'QRZ',lotw:'LoTW',udp:'UDP'}[dest]
  const c=dest=='udp'?view.length:st.missing[dest],k=limit?1:c
- const why={mldx:'I QSO vengono aggiunti al log di MacLoggerDX uno alla volta. Se in MacLoggerDX è attivo il caricamento automatico, potrebbe mandarli anche a Club Log, QRZ, eQSL e LoTW. Fai prima una copia del log.',
+ const why={mldx:'I QSO vengono aggiunti al log di '+MX+' uno alla volta.'+(WIN?' Log4OM deve avere una connessione UDP INBOUND di tipo ADIF_MESSAGE sulla porta '+x.l4Port+'.':'')+' Se in '+MX+' è attivo il caricamento automatico, potrebbe mandarli anche a Club Log, QRZ, eQSL e LoTW. Fai prima una copia del log.',
   qrz:'I QSO vengono aggiunti al tuo logbook su QRZ. Quelli già presenti non vengono modificati.',
   lotw:'TQSL firma i QSO con la posizione "'+(x.station||'da scegliere')+'" e li carica. Un QSO caricato su LoTW non si può più cancellare.',
-  udp:'Pacchetti verso '+x.outHost+':'+x.outPort+'. Chi riceve potrebbe registrare di nuovo i QSO che ha già.'+(x.outPort==2237&&!WIN?' Sulla porta 2237 di solito ascolta MacLoggerDX'+(isMc(x.outHost)?', e in multicast ricevono tutti i programmi del gruppo':'')+': i QSO già nel suo log diventerebbero doppioni. Per MacLoggerDX usa il suo riquadro, che manda solo quelli mancanti.':'')}[dest]
+  udp:'Pacchetti verso '+x.outHost+':'+x.outPort+'. Chi riceve potrebbe registrare di nuovo i QSO che ha già.'+(x.outPort==2237&&!WIN?' Sulla porta 2237 di solito ascolta '+MX+(isMc(x.outHost)?', e in multicast ricevono tutti i programmi del gruppo':'')+': i QSO già nel suo log diventerebbero doppioni. Per '+MX+' usa il suo riquadro, che manda solo quelli mancanti.':'')}[dest]
  if(!await ask(k==1?`Mandare 1 QSO a ${name}?`:`Mandare ${n(k)} QSO a ${name}?`,why,[['Annulla',false],[k==1?'Manda 1 QSO':`Manda ${n(k)} QSO`,true,1]]))return
  await api('send',{Dest:dest,Limit:limit||0,Keys:dest=='udp'?(limit?view.slice(0,1):view).map(r=>r[13]):[]})}
 
-const WHY={'mldx+':'Riempie solo le caselle vuote nel log di MacLoggerDX e aggiunge le conferme LoTW ed eQSL che mancano. Prima salva una copia del log.',
+const WHY={get 'mldx+'(){return 'Riempie solo le caselle vuote nel log di '+MX+' e aggiunge le conferme LoTW ed eQSL che mancano. Prima salva una copia del log.'},
  'qrz+':'Riscrive su QRZ solo i QSO non ancora confermati, con i loro stessi dati più quelli mancanti.',
  files:'Aggiunge ai file di log i QSO e i dati che mancano. I record esistenti restano come sono e prima viene salvata una copia. Chiudi i programmi che usano questi file.'}
 async function fixDest(d){
- const t={'mldx+':'Completare i dati in MacLoggerDX?','qrz+':'Completare i dati su QRZ?',files:'Aggiornare i file di log?'}[d]
+ const t={'mldx+':'Completare i dati in '+MX+'?','qrz+':'Completare i dati su QRZ?',files:'Aggiornare i file di log?'}[d]
  if(await ask(t,WHY[d],[['Annulla',false],['Completa',true,1]]))await api('send',{Dest:d,Limit:0,Keys:[]})}
 const sleep=t=>new Promise(r=>setTimeout(r,t))
 async function idle(){do{await sleep(700);st=await api('state')}while(Object.values(st.src).some(s=>s.busy)||(st.job&&st.job.busy))}
@@ -225,8 +225,8 @@ async function syncAll(){
   await api('read',{Src:sources()});await idle()
   await api('export',{});await tick();while(ticking)await sleep(50)
   const m=st.missing,f=st.fix,q=k=>k==1?'1 QSO mancante':n(k)+' QSO mancanti',c=k=>n(k)+' QSO con dati da completare',it=[]
-  if(m.mldx&&!WIN)it.push(['mldx','MacLoggerDX: '+q(m.mldx),st.mldxOpen?'':'Apri MacLoggerDX per aggiungerli',1])
-  if(f.mldx&&!WIN)it.push(['mldx+','MacLoggerDX: '+c(f.mldx),st.mldxOpen?'Chiudi MacLoggerDX per completarli':'',1])
+  if(m.mldx&&st.src.mldx.at)it.push(['mldx',MX+': '+q(m.mldx),st.mldxOpen?'':'Apri '+MX+' per aggiungerli',1])
+  if(f.mldx)it.push(['mldx+',MX+': '+c(f.mldx),st.mldxOpen?'Chiudi '+MX+' per completarli':'',1])
   if(m.qrz)it.push(['qrz','QRZ: '+q(m.qrz),!st.secrets.qrzKey?'Collega QRZ in Impostazioni':st.src.qrz.at?'':'QRZ non è stato letto',1])
   if(f.qrz)it.push(['qrz+','QRZ: '+c(f.qrz),st.secrets.qrzKey?'':'Collega QRZ in Impostazioni',0])
   if(m.lotw)it.push(['lotw','LoTW: '+q(m.lotw),!st.src.lotw.at?'Collega e leggi LoTW, per non rimandare QSO già caricati':!st.settings.station||!st.tqsl?'Scegli la Station Location in Impostazioni':'',0])
@@ -240,7 +240,7 @@ async function syncAll(){
   const pick=()=>[...$('al').querySelectorAll('input:checked')].map(i=>i.value);let go=pick();$('al').onchange=()=>go=pick()
   if(!await p||!go.length)return
   const res=[]
-  for(const d of go){$('bsync').textContent='Sincronizzo';await api('send',{Dest:d,Limit:0,Keys:[]});await idle();res.push({mldx:'MacLoggerDX','mldx+':'MacLoggerDX',qrz:'QRZ','qrz+':'QRZ',lotw:'LoTW',files:'File'}[d]+': '+st.job.msg);if(!st.job.good||st.job.msg.startsWith('Fermato'))break}
+  for(const d of go){$('bsync').textContent='Sincronizzo';await api('send',{Dest:d,Limit:0,Keys:[]});await idle();res.push({mldx:MX,'mldx+':MX,qrz:'QRZ','qrz+':'QRZ',lotw:'LoTW',files:'File'}[d]+': '+st.job.msg);if(!st.job.good||st.job.msg.startsWith('Fermato'))break}
   await api('export',{});await ask('Sincronizzazione finita',res.join('. '))
  }finally{syncing=false;$('bsync').textContent='Sincronizza'}}
 function openSet(){
@@ -249,7 +249,7 @@ function openSet(){
  const sts=st.stations.slice();if(x.station&&!sts.includes(x.station))sts.push(x.station)
  $('fset').innerHTML=`<h3>Impostazioni</h3>
  <fieldset><legend>Log su questo computer</legend>
- ${WIN?e('mldxPath',x.mldxPath,'hidden'):'<label>Log di MacLoggerDX</label>'+e('mldxPath',x.mldxPath)}<label>Log di WSJT-X</label>${e('wsjtxPath',x.wsjtxPath,'placeholder="Automatico"')}
+ <label>Log di ${MX}</label>${e('mldxPath',x.mldxPath,WIN?'placeholder="Automatico"':'')}${WIN?`<div class="hint">${st.mainPath?'In uso: '+esc(st.mainPath):'Nessun log di Log4OM trovato. Scrivi qui il percorso del file .SQLite: lo vedi in Log4OM, Settings › Program Configuration › Database.'}</div><label>Porta UDP di Log4OM</label>${e('l4Port',x.l4Port,'type="number"')}<div class="hint">Per aggiungere i QSO mancanti. In Log4OM: Settings › Program Configuration › Software integration › Connections, UDP INBOUND di tipo ADIF_MESSAGE sulla stessa porta.</div>`:''}<label>Log di WSJT-X</label>${e('wsjtxPath',x.wsjtxPath,'placeholder="Automatico"')}
  <div class="hint">${st.wsjtxFound.length?'Trovati: '+st.wsjtxFound.map(esc).join(', '):'Nessun log trovato in automatico. Per altri programmi, come Aurora, scrivi qui il percorso del file .adi.'}</div>
  <label>Altri file .adi</label>${e('files',x.files?x.files.join('; '):'','placeholder="Percorsi separati da ;"')}<div class="hint">Questi file vengono riletti ogni volta.</div></fieldset>
  <fieldset><legend>QRZ</legend><label>Chiave API del logbook</label>${sec('qrzKey','Chiave API QRZ')}<div class="hint">QRZ.com › Logbook › Settings › API Access Key. Serve l'abbonamento XML.</div></fieldset>
@@ -273,6 +273,7 @@ function openSet(){
   for(const k of ['mldxPath','wsjtxPath','lotwUser','eqslUser','eqslNick','station','tqsl','udpAddr','outHost','outFormat','outDir'])s[k]=f[k].value.trim()
   for(const k of ['udpPort','outPort','outMs','tolerance','webHours'])s[k]=parseInt(f[k].value)||0
   for(const k of ['udpOn','includeEqsl','autoSync','udpMulti','updCheck','updAuto'])s[k]=f[k].checked
+  if(f.l4Port)s.l4Port=parseInt(f.l4Port.value)||0
   s.files=f.files.value.split(';').map(v=>v.trim()).filter(Boolean)
   const c={};for(const k of ['qrzKey','lotwPass','eqslPass'])if(f[k].value)c[k]=f[k].value
   await api('settings',{Settings:s,Secrets:c});$('set').close()})

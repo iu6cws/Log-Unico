@@ -7,6 +7,10 @@ LOG UNICO per Windows 10/11 (64 bit) - IU6CWS
 5. In Impostazioni inserisci chiave QRZ, utenti e password.
    Per mandare i QSO a LoTW serve TQSL installato.
 
+LOG4OM 2: il log viene trovato da solo. Per aggiungere i QSO mancanti,
+in Log4OM apri Settings > Program Configuration > Software integration >
+Connections e aggiungi UDP INBOUND, tipo ADIF_MESSAGE, porta 2235.
+
 Il log finale: Documenti\Log Unico\LogUnico.adi
 I dati di lavoro: %LOCALAPPDATA%\LogUnico
 

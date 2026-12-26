@@ -21,6 +21,7 @@ import (
 
 type Settings struct {
 	MLDXPath    string   `json:"mldxPath"`
+	L4Port      int      `json:"l4Port"` // UDP su cui Log4OM riceve i QSO
 	WSJTXPath   string   `json:"wsjtxPath"`
 	Files       []string `json:"files"`
 	LoTWUser    string   `json:"lotwUser"`
@@ -46,7 +47,7 @@ type Settings struct {
 }
 
 func defaults() Settings {
-	return Settings{MLDXPath: defaultMLDX(), UDPOn: true, UDPMulti: true, UDPAddr: defGroup, UDPPort: defPort, OutHost: "127.0.0.1", OutPort: 2237,
+	return Settings{MLDXPath: defaultMLDX(), L4Port: 2235, UDPOn: true, UDPMulti: true, UDPAddr: defGroup, UDPPort: defPort, OutHost: "127.0.0.1", OutPort: 2237,
 		OutFormat: "wsjtx5", OutMs: 250, OutDir: defaultOutDir(), Tolerance: 5, IncludeEQSL: true, AutoSync: true, WebHours: 12, UpdCheck: true}
 }
 
@@ -98,7 +99,9 @@ type app struct {
 	fix     map[string]int // QSO con dati da completare, per destinazione
 	hits    atomic.Int64   // richieste della finestra: se finiscono, la finestra è chiusa
 	bye     atomic.Bool
-	open    bool // MacLoggerDX è aperto
+	open    bool            // il log principale è aperto
+	mainAt  string          // percorso del log principale letto per ultimo
+	cols    map[string]bool // Log4OM: colonne del database
 	openAt  time.Time
 }
 
@@ -227,11 +230,20 @@ func (a *app) read(s string) {
 	}
 	switch s {
 	case "mldx":
-		if set.MLDXPath == "" { // non usato, per esempio su Windows
+		p := mainPath(set)
+		if p == "" { // nessun log trovato: non è un errore
 			now = 0
+			a.mu.Lock()
+			a.mainAt = ""
+			a.mu.Unlock()
 			break
 		}
-		f, err = readMLDX(set.MLDXPath)
+		var cols map[string]bool
+		if f, cols, err = readMain(p); err == nil {
+			a.mu.Lock()
+			a.mainAt, a.cols = p, cols
+			a.mu.Unlock()
+		}
 	case "wsjtx":
 		paths := []string{set.WSJTXPath}
 		if set.WSJTXPath == "" {
@@ -345,6 +357,14 @@ func (a *app) gotUDP(fs []Fields) {
 	a.rebuildLocked()
 }
 
+// mainPath è il log principale: quello indicato in Impostazioni oppure quello trovato da solo.
+func mainPath(s Settings) string {
+	if s.MLDXPath != "" {
+		return s.MLDXPath
+	}
+	return findMain()
+}
+
 // ---------- cosa manca e dove ----------
 
 func (a *app) has(q *QSO, dest string) bool {
@@ -355,7 +375,7 @@ func (a *app) has(q *QSO, dest string) bool {
 		if a.sent["lotw"][q.key()] {
 			return true
 		}
-		// LoTW non ancora letto: ci si basa sulle note di caricamento di MacLoggerDX.
+		// LoTW non ancora letto: ci si basa su quanto annotato nel log principale.
 		return a.src["lotw"].At == 0 && q.F["lotw_qsl_sent"] == "Y"
 	}
 	if dest == "qrz" {
@@ -387,14 +407,14 @@ func (a *app) exportDups() (string, int, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", 0, err
 	}
-	p := filepath.Join(dir, "Doppioni_MacLoggerDX_"+time.Now().Format("2006-01-02_150405")+".csv")
+	p := filepath.Join(dir, "Doppioni_"+mainLog+"_"+time.Now().Format("2006-01-02_150405")+".csv")
 	f, err := os.Create(p)
 	if err != nil {
 		return "", 0, err
 	}
 	defer f.Close()
 	w := csv.NewWriter(f)
-	w.Write([]string{"Nominativo", "Data UTC", "Ora UTC tenuta", "Banda", "Modo", "Copie in MacLoggerDX"})
+	w.Write([]string{"Nominativo", "Data UTC", "Ora UTC tenuta", "Banda", "Modo", "Copie in " + mainLog})
 	n := 0
 	for _, q := range a.qsos {
 		if c := q.Src["mldx"]; c > 1 {
@@ -434,19 +454,19 @@ func (a *app) send(dest string, limit int, keys []string) error {
 		} else if set.Station == "" {
 			err = errors.New("scegli la Station Location di TQSL in Impostazioni")
 		} else if a.src["lotw"].At == 0 && a.src["mldx"].At == 0 {
-			err = errors.New("leggi prima LoTW o MacLoggerDX: così l'app sa quali QSO ci sono già")
+			err = errors.New("leggi prima LoTW o " + mainLog + ": così l'app sa quali QSO ci sono già")
 		}
 	case "mldx":
 		if a.src["mldx"].At == 0 {
-			err = errors.New("leggi prima il log di MacLoggerDX")
+			err = errors.New("leggi prima il log di " + mainLog)
 		} else if !mldxRunning() {
-			err = errors.New("apri MacLoggerDX e riprova")
+			err = errors.New("apri " + mainLog + " e riprova")
 		}
 	case "mldx+":
 		if a.src["mldx"].At == 0 {
-			err = errors.New("leggi prima il log di MacLoggerDX")
+			err = errors.New("leggi prima il log di " + mainLog)
 		} else if mldxRunning() {
-			err = errors.New("chiudi MacLoggerDX: i dati si completano solo quando non sta usando il suo log")
+			err = errors.New("chiudi " + mainLog + ": i dati si completano solo quando non sta usando il suo log")
 		}
 	case "qrz+":
 		if a.sec.get("qrzKey") == "" || a.src["qrz"].At == 0 {
@@ -632,18 +652,24 @@ func (a *app) run(ctx context.Context, j *job, set Settings, tq string, limit in
 	case "mldx":
 		stopped := false
 		for i, it := range items {
-			err := sendMLDX(it.f)
+			err := sendMain(it.f, set.L4Port)
 			if err != nil {
 				step(false, false, it.f["call"]+": "+err.Error())
 				end(false, fmt.Sprintf("%s. Inviati %d di %d.", err, i, len(items)))
 				a.read("mldx")
 				return
 			}
-			// Dopo il primo si controlla nel log che sia arrivato davvero.
-			if i == 0 && !a.waitInMLDX(set.MLDXPath, it.f, mldxWait) {
+			// Dopo il primo si controlla nel log che sia arrivato davvero. UDP non dà conferma:
+			// con Log4OM si ricontrolla ogni 20 QSO, così non si perde nulla per strada.
+			if (i == 0 || (mainLog == "Log4OM" && (i%20 == 0 || i == len(items)-1))) && !a.waitInMLDX(mainPath(set), it.f, mldxWait) {
 				step(false, false, it.f["call"]+": non trovato nel log dopo l'invio")
 				p, _, _ := a.writeMissing("mldx")
-				end(false, "MacLoggerDX ha ricevuto il primo QSO ma non lo ha scritto nel log, quindi mi sono fermato. Importa tu il file con File › Import ADIF: "+p)
+				why := mainLog + " ha ricevuto il QSO ma non lo ha scritto nel log, quindi mi sono fermato"
+				if mainLog == "Log4OM" {
+					why = fmt.Sprintf("Il QSO non è arrivato nel log, quindi mi sono fermato. In Log4OM apri Settings › Program Configuration › Software integration › Connections e aggiungi una connessione UDP INBOUND di tipo ADIF_MESSAGE sulla porta %d", set.L4Port)
+				}
+				a.read("mldx")
+				end(false, why+". In alternativa importa tu questo file con File › Import ADIF: "+p)
 				return
 			}
 			if step(true, false, "") {
@@ -665,7 +691,7 @@ func (a *app) run(ctx context.Context, j *job, set Settings, tq string, limit in
 			}
 		}
 		a.mu.Unlock()
-		msg := fmt.Sprintf("%d inviati, %d ritrovati nel log di MacLoggerDX", n, found)
+		msg := fmt.Sprintf("%d inviati, %d ritrovati nel log di %s", n, found, mainLog)
 		if stopped {
 			msg = "Fermato. " + msg
 		}
@@ -722,7 +748,7 @@ func near(r *Rec, f Fields) bool {
 
 func (a *app) waitInMLDX(path string, f Fields, max time.Duration) bool {
 	for end := time.Now().Add(max); ; {
-		if fs, err := readMLDX(path); err == nil {
+		if fs, _, err := readMain(path); err == nil {
 			for _, x := range fs {
 				if r, ok := newRec(x, "mldx"); ok && near(r, f) {
 					return true
@@ -1016,6 +1042,9 @@ func (a *app) hSettings(r *http.Request) (any, error) {
 	if s.UDPPort < 1 || s.UDPPort > 65535 || s.OutPort < 1 || s.OutPort > 65535 {
 		return nil, errors.New("le porte UDP vanno da 1 a 65535")
 	}
+	if s.L4Port < 1 || s.L4Port > 65535 {
+		return nil, errors.New("la porta UDP di Log4OM va da 1 a 65535")
+	}
 	if s.UDPMulti && groupIP(s.UDPAddr) == nil {
 		return nil, errors.New("il gruppo multicast va da 224.0.0.0 a 239.255.255.255, di solito 224.0.0.1")
 	}
@@ -1083,7 +1112,7 @@ func (a *app) hState(w http.ResponseWriter, r *http.Request) {
 	if st == nil {
 		st = []string{}
 	}
-	reply(w, map[string]any{"settings": a.set, "secrets": hasSec, "src": a.src, "job": a.job, "rev": a.rev, "missing": miss, "fix": a.fix, "final": a.final, "mldxOpen": a.open, "logFiles": a.logFiles(),
+	reply(w, map[string]any{"settings": a.set, "secrets": hasSec, "src": a.src, "job": a.job, "rev": a.rev, "missing": miss, "fix": a.fix, "final": a.final, "mldxOpen": a.open, "main": mainLog, "mainPath": a.mainAt, "logFiles": a.logFiles(),
 		"total": len(a.qsos), "raw": raw, "dups": dup, "dupCopies": weakDup, "eqslOnly": eq, "udpOn": a.udp != nil, "udpErr": a.udpErr,
 		"stations": st, "tqsl": findTQSL(a.set.TQSL), "imports": imp, "wsjtxFound": logCandidates(), "version": appVersion, "os": osName, "upd": a.upd})
 }

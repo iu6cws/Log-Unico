@@ -37,46 +37,84 @@ func expand(p string) string {
 	return p
 }
 
-// ---------- MacLoggerDX (SQLite, sempre in sola lettura) ----------
+// ---------- log principale: MacLoggerDX su Mac, Log4OM su Windows ----------
 
-func mldxOpen(path string) (*sql.DB, string, error) {
-	p := expand(path)
-	if _, err := os.Stat(p); err != nil {
-		if os.IsPermission(err) {
-			return nil, "", errors.New("macOS non permette di leggere la cartella Documenti: Impostazioni di Sistema › Privacy e sicurezza › File e cartelle › Log Unico")
-		}
-		return nil, "", fmt.Errorf("log di MacLoggerDX non trovato: %s", p)
+const (
+	kindMLDX = "mldx"
+	kindL4   = "log4om"
+)
+
+func dbURI(p, query string) string {
+	p = filepath.ToSlash(p)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p // C:/log.sqlite -> file:///C:/log.sqlite
 	}
-	u := url.URL{Scheme: "file", Path: p, RawQuery: "mode=ro&_pragma=busy_timeout(5000)&_pragma=query_only(1)"}
-	db, err := sql.Open("sqlite", u.String())
+	return (&url.URL{Scheme: "file", Path: p, RawQuery: query}).String()
+}
+
+type querier interface {
+	Query(string, ...any) (*sql.Rows, error)
+}
+
+// mainTable riconosce il tipo di log dalle tabelle che contiene.
+func mainTable(q querier) (table, kind string, err error) {
+	rows, err := q.Query("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'qso_table%' OR lower(name)='log') ORDER BY name DESC")
 	if err != nil {
-		return nil, "", err
-	}
-	rows, err := db.Query("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'qso_table%' ORDER BY name DESC")
-	if err != nil {
-		db.Close()
-		return nil, "", fmt.Errorf("MacLoggerDX: %v", err)
+		return "", "", err
 	}
 	defer rows.Close()
-	var t string
-	if rows.Next() {
-		rows.Scan(&t)
+	for rows.Next() {
+		var n string
+		if rows.Scan(&n); strings.HasPrefix(n, "qso_table") {
+			return n, kindMLDX, nil
+		} else {
+			table, kind = n, kindL4
+		}
 	}
-	if t == "" {
+	if table == "" {
+		return "", "", errors.New("nel file non c'è la tabella dei QSO di " + mainLog)
+	}
+	return table, kind, rows.Err()
+}
+
+// mainOpen apre il log sempre in sola lettura.
+func mainOpen(path string) (*sql.DB, string, string, error) {
+	p := expand(path)
+	if _, err := os.Stat(p); err != nil {
+		if os.IsPermission(err) && osName == "darwin" {
+			return nil, "", "", errors.New("macOS non permette di leggere la cartella Documenti: Impostazioni di Sistema › Privacy e sicurezza › File e cartelle › Log Unico")
+		}
+		return nil, "", "", fmt.Errorf("log di %s non trovato: %s", mainLog, p)
+	}
+	db, err := sql.Open("sqlite", dbURI(p, "mode=ro&_pragma=busy_timeout(5000)&_pragma=query_only(1)"))
+	if err != nil {
+		return nil, "", "", err
+	}
+	t, kind, err := mainTable(db)
+	if err != nil {
 		db.Close()
-		return nil, "", errors.New("nel file non c'è la tabella dei QSO di MacLoggerDX")
+		return nil, "", "", fmt.Errorf("%s: %v", mainLog, err)
 	}
-	return db, t, nil
+	return db, t, kind, nil
+}
+
+// readMain legge il log principale. cols contiene le colonne del database di Log4OM.
+func readMain(path string) (f []Fields, cols map[string]bool, err error) {
+	db, table, kind, err := mainOpen(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer db.Close()
+	if kind == kindL4 {
+		return readL4(db, table)
+	}
+	f, err = readMLDX(db, table)
+	return f, nil, err
 }
 
 var uploadRe = regexp.MustCompile(`(?:Uploaded to|Updated in) (Club Log|QRZ Logbook|HRDLOG|eQSL|LoTW) (\d{4})-(\d\d)-(\d\d)(?: \d\d:\d\d)?`)
 
-func readMLDX(path string) ([]Fields, error) {
-	db, table, err := mldxOpen(path)
-	if err != nil {
-		return nil, err
-	}
-	defer db.Close()
+func readMLDX(db *sql.DB, table string) ([]Fields, error) {
 	rows, err := db.Query(`SELECT * FROM "` + table + `" ORDER BY pk`)
 	if err != nil {
 		return nil, fmt.Errorf("MacLoggerDX: %v", err)

@@ -17,3 +17,6 @@ func reuse(_, _ string, c syscall.RawConn) error {
 		unix.SetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_REUSEPORT, 1)
 	})
 }
+
+// Log4OM esiste solo su Windows: qui la cartella dei dati non serve.
+func appData(bool) string { return "." }
