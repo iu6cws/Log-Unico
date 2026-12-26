@@ -41,11 +41,13 @@ type Settings struct {
 	IncludeEQSL bool     `json:"includeEqsl"`
 	AutoSync    bool     `json:"autoSync"`
 	WebHours    int      `json:"webHours"`
+	UpdCheck    bool     `json:"updCheck"`
+	UpdAuto     bool     `json:"updAuto"`
 }
 
 func defaults() Settings {
 	return Settings{MLDXPath: defaultMLDX(), UDPOn: true, UDPMulti: true, UDPAddr: defGroup, UDPPort: defPort, OutHost: "127.0.0.1", OutPort: 2237,
-		OutFormat: "wsjtx5", OutMs: 250, OutDir: defaultOutDir(), Tolerance: 5, IncludeEQSL: true, AutoSync: true, WebHours: 12}
+		OutFormat: "wsjtx5", OutMs: 250, OutDir: defaultOutDir(), Tolerance: 5, IncludeEQSL: true, AutoSync: true, WebHours: 12, UpdCheck: true}
 }
 
 type srcState struct {
@@ -86,6 +88,7 @@ type app struct {
 	qsos    []*QSO
 	sent    map[string]map[string]bool // LoTW: inviati, in attesa che LoTW li elabori
 	job     *job
+	upd     updState
 	rev     int
 	udp     io.Closer
 	udpErr  string
@@ -410,6 +413,10 @@ func (a *app) send(dest string, limit int, keys []string) error {
 	if a.job != nil && a.job.Busy {
 		a.mu.Unlock()
 		return errors.New("c'è già un invio in corso")
+	}
+	if a.upd.Busy {
+		a.mu.Unlock()
+		return errors.New("aggiornamento in corso: riprova dopo il riavvio")
 	}
 	set := a.set
 	tq := findTQSL(set.TQSL)
@@ -921,6 +928,19 @@ func (a *app) handler() http.Handler {
 		}
 		return nil, nil
 	})
+	post("/api/update", func(r *http.Request) (any, error) {
+		var q struct{ Do string }
+		json.NewDecoder(r.Body).Decode(&q)
+		switch q.Do {
+		case "check":
+			return nil, a.checkUpdate()
+		case "install":
+			return nil, a.startUpdate()
+		case "page":
+			return nil, openURL(releasesPage)
+		}
+		return nil, errors.New("richiesta non valida")
+	})
 	// Pagina "Buy me a Coffee" di IU6CWS (offerta volontaria), nel browser predefinito.
 	post("/api/coffee", func(r *http.Request) (any, error) {
 		return nil, openURL(kofiURL)
@@ -1065,7 +1085,7 @@ func (a *app) hState(w http.ResponseWriter, r *http.Request) {
 	}
 	reply(w, map[string]any{"settings": a.set, "secrets": hasSec, "src": a.src, "job": a.job, "rev": a.rev, "missing": miss, "fix": a.fix, "final": a.final, "mldxOpen": a.open, "logFiles": a.logFiles(),
 		"total": len(a.qsos), "raw": raw, "dups": dup, "dupCopies": weakDup, "eqslOnly": eq, "udpOn": a.udp != nil, "udpErr": a.udpErr,
-		"stations": st, "tqsl": findTQSL(a.set.TQSL), "imports": imp, "wsjtxFound": logCandidates(), "version": appVersion, "os": osName})
+		"stations": st, "tqsl": findTQSL(a.set.TQSL), "imports": imp, "wsjtxFound": logCandidates(), "version": appVersion, "os": osName, "upd": a.upd})
 }
 
 // hQSOs manda le righe della tabella in forma compatta.

@@ -120,3 +120,83 @@ func listenGroup(ip net.IP, port int) (*net.UDPConn, error) {
 }
 
 func showWindow(string, string) {}
+
+// ---------- aggiornamento ----------
+
+const updateAsset = "macOS-arm64"
+
+// bundle è la cartella "Log Unico.app" da cui sta girando il motore.
+func bundle() string {
+	e, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	if r, err := filepath.EvalSymlinks(e); err == nil {
+		e = r
+	}
+	b := filepath.Dir(filepath.Dir(filepath.Dir(e)))
+	if filepath.Ext(b) != ".app" {
+		return ""
+	}
+	return b
+}
+
+func updatePossible() error {
+	b := bundle()
+	switch {
+	case runtime.GOOS != "darwin" || b == "":
+		return errors.New("l'aggiornamento automatico funziona solo dall'app Log Unico: scarica la versione nuova da GitHub")
+	case strings.Contains(b, "/AppTranslocation/"):
+		return errors.New("sposta prima Log Unico nella cartella Applicazioni, poi riaprila e aggiorna")
+	}
+	// Prova di scrittura accanto all'app, prima di scaricare.
+	t, err := os.MkdirTemp(filepath.Dir(b), ".logunico-")
+	if err != nil {
+		return fmt.Errorf("non posso scrivere in %s: scarica la versione nuova da GitHub e sostituiscila a mano", filepath.Dir(b))
+	}
+	os.Remove(t)
+	return nil
+}
+
+func installUpdate(dir, prev, version string, _ *app) (func() error, error) {
+	neu := filepath.Join(dir, "Log Unico.app")
+	v, err := exec.Command("/usr/bin/plutil", "-extract", "CFBundleShortVersionString", "raw", filepath.Join(neu, "Contents/Info.plist")).Output()
+	if err != nil || strings.TrimSpace(string(v)) != version {
+		return nil, errors.New("l'archivio non contiene la versione attesa: non l'ho installata")
+	}
+	if exec.Command("/usr/bin/codesign", "--verify", "--deep", "--strict", neu).Run() != nil {
+		return nil, errors.New("la firma interna dell'app nuova non è valida: non l'ho installata")
+	}
+	old := bundle()
+	base := filepath.Dir(old)
+	near := filepath.Join(base, ".LogUnico-nuova.app") // stesso disco dell'app: la rinomina è immediata
+	aside := filepath.Join(base, ".LogUnico-precedente.app")
+	os.RemoveAll(near)
+	os.RemoveAll(aside)
+	if out, err := exec.Command("/usr/bin/ditto", neu, near).CombinedOutput(); err != nil {
+		os.RemoveAll(near)
+		return nil, fmt.Errorf("non riesco a copiare l'app nuova: %s", strings.TrimSpace(string(out)))
+	}
+	if err := swap(old, near, aside); err != nil {
+		os.RemoveAll(near)
+		return nil, fmt.Errorf("macOS non mi lascia sostituire l'app (%v). Scarica la versione nuova da GitHub e trascinala in Applicazioni", err)
+	}
+	// La versione precedente resta nella cartella dati, per poter tornare indietro.
+	os.RemoveAll(prev)
+	if os.MkdirAll(prev, 0o755) == nil && exec.Command("/usr/bin/ditto", aside, filepath.Join(prev, "Log Unico.app")).Run() == nil {
+		os.RemoveAll(aside)
+	}
+	return func() error {
+		// Un processo separato aspetta la chiusura dell'app (il genitore del motore) e la riapre.
+		app := os.Getppid()
+		c := exec.Command("/bin/sh", "-c", `i=0; while kill -0 "$1" 2>/dev/null && [ $i -lt 100 ]; do sleep 0.2; i=$((i+1)); done; sleep 0.5; exec /usr/bin/open "$2"`, "sh", fmt.Sprint(app), old)
+		c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		if err := c.Start(); err != nil {
+			return err
+		}
+		return syscall.Kill(app, syscall.SIGTERM)
+	}, nil
+}
+
+// cleanUpdate toglie la copia estratta durante l'ultimo aggiornamento.
+func cleanUpdate(dir string) { os.RemoveAll(filepath.Join(dir, "aggiornamento", "nuova")) }

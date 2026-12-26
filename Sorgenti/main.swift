@@ -123,6 +123,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             voce("Informazioni su \(nome)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
             voce("Impostazioni…", nil, ",", js: "openSettings()"),
+            voce("Controlla aggiornamenti…", nil, js: "checkUpdates()"),
             voce("☕ Buy me a Coffee…", nil, js: "openCoffee()"),
             .separator(),
             voce("Nascondi \(nome)", #selector(NSApplication.hide(_:)), "h"),

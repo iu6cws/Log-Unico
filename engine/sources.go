@@ -231,7 +231,7 @@ func cleanErr(site string, err error) error {
 	return fmt.Errorf("%s: %v", site, err)
 }
 
-const userAgent = "LogUnico/" + appVersion + " (IU6CWS)"
+var userAgent = "LogUnico/" + appVersion + " (IU6CWS)"
 
 func httpDo(site string, req *http.Request, timeout time.Duration) (string, error) {
 	req.Header.Set("User-Agent", userAgent)

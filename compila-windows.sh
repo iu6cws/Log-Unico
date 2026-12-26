@@ -3,7 +3,7 @@
 # Funziona da Mac, Linux o Windows (Git Bash). Serve Go: https://go.dev/dl/
 set -e
 cd "$(dirname "$0")"
-V="$(sed -n 's/^const appVersion = "\(.*\)"/\1/p' engine/main.go)"
+V="$(sed -n 's/^var appVersion = "\(.*\)"/\1/p' engine/main.go)"
 N="Log-Unico-Windows-$V"
 rm -rf "build/$N" "build/LogUnico-$V-Windows-x64.zip"
 mkdir -p "build/$N"

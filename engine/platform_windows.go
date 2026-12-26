@@ -165,3 +165,95 @@ func showWindow(url, dir string) {
 }
 
 const ownWindow = true
+
+// ---------- aggiornamento ----------
+
+const (
+	updateAsset = "Windows-x64"
+	exeName     = "Log Unico.exe"
+	oldSuffix   = ".precedente"
+)
+
+func updatePossible() error {
+	e, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	t, err := os.CreateTemp(filepath.Dir(e), "logunico-*.tmp")
+	if err != nil {
+		return fmt.Errorf("non posso scrivere in %s: sposta la cartella di Log Unico, per esempio in Documenti, oppure scarica la versione nuova da GitHub", filepath.Dir(e))
+	}
+	t.Close()
+	os.Remove(t.Name())
+	return nil
+}
+
+func installUpdate(dir, prev, version string, a *app) (func() error, error) {
+	m, _ := filepath.Glob(filepath.Join(dir, "*", exeName))
+	if len(m) != 1 {
+		return nil, errors.New("l'archivio non contiene il programma atteso: non l'ho installato")
+	}
+	if v := exeVersion(m[0]); v != version {
+		return nil, fmt.Errorf("l'archivio contiene la versione %q e non la %s: non l'ho installata", v, version)
+	}
+	old, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	near := old + ".nuovo"
+	os.Remove(near)
+	if err := copyFile(m[0], near); err != nil {
+		return nil, errors.New("non riesco a copiare il programma nuovo")
+	}
+	// Copia della versione precedente, per poter tornare indietro.
+	os.RemoveAll(prev)
+	if err := copyFile(old, filepath.Join(prev, exeName)); err != nil {
+		os.Remove(near)
+		return nil, errors.New("non riesco a salvare una copia della versione attuale: non ho aggiornato")
+	}
+	// Windows permette di rinominare un programma aperto, non di sovrascriverlo.
+	os.Remove(old + oldSuffix)
+	if err := swap(old, near, old+oldSuffix); err != nil {
+		os.Remove(near)
+		return nil, fmt.Errorf("non riesco a sostituire il programma (%v)", err)
+	}
+	return func() error {
+		// La versione nuova riprende lo stesso indirizzo: la finestra aperta si ricarica da sola.
+		c := exec.Command(old, "-data", a.dir)
+		c.Env = append(os.Environ(), resumeEnv+"="+a.host+" "+a.token)
+		return c.Start()
+	}, nil
+}
+
+// exeVersion legge la versione scritta nelle proprietà del file.
+func exeVersion(p string) string {
+	n, err := windows.GetFileVersionInfoSize(p, nil)
+	if err != nil || n == 0 {
+		return ""
+	}
+	b := make([]byte, n)
+	if windows.GetFileVersionInfo(p, 0, n, unsafe.Pointer(&b[0])) != nil {
+		return ""
+	}
+	var f *windows.VS_FIXEDFILEINFO
+	var l uint32
+	if windows.VerQueryValue(unsafe.Pointer(&b[0]), `\`, unsafe.Pointer(&f), &l) != nil || f == nil {
+		return ""
+	}
+	return fmt.Sprintf("%d.%d.%d", f.FileVersionMS>>16, f.FileVersionMS&0xffff, f.FileVersionLS>>16)
+}
+
+// cleanUpdate toglie la copia estratta e il vecchio programma rinominato, appena si è chiuso.
+func cleanUpdate(dir string) {
+	os.RemoveAll(filepath.Join(dir, "aggiornamento", "nuova"))
+	e, err := os.Executable()
+	if err != nil {
+		return
+	}
+	for range 30 {
+		if err := os.Remove(e + oldSuffix); err == nil || os.IsNotExist(err) {
+			return
+		}
+		time.Sleep(time.Second)
+	}
+}

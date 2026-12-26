@@ -41,6 +41,38 @@ jobs:
           Start-Sleep 15
           if (Get-Process "Log Unico" -ErrorAction SilentlyContinue) { throw "still running after closing the window" }
           "closed correctly"
+      - name: An old version updates itself
+        shell: pwsh
+        run: |
+          $zip = (Get-ChildItem build -Filter "*Windows-x64.zip")[0]
+          $v = $zip.Name.Split("-")[1]
+          $srv = "$pwd\build\srv"; New-Item -ItemType Directory $srv | Out-Null
+          Copy-Item $zip.FullName $srv
+          $h = (Get-FileHash $zip.FullName).Hash.ToLower()
+          @{ tag_name = "v$v"; body = "test"; assets = @(@{ name = $zip.Name; browser_download_url = "http://127.0.0.1:8123/$($zip.Name)"; size = $zip.Length; digest = "sha256:$h" }) } | ConvertTo-Json -Depth 5 | Set-Content "$srv\latest.json"
+          Start-Process python -ArgumentList "-m", "http.server", "8123", "--bind", "127.0.0.1", "--directory", $srv
+          $old = "$pwd\build\old\Log Unico.exe"; New-Item -ItemType Directory "$pwd\build\old" | Out-Null
+          Push-Location engine
+          go build -ldflags "-H windowsgui -X main.appVersion=0.0.1 -X main.updateAPI=http://127.0.0.1:8123/latest.json -X main.updateFiles=http://127.0.0.1:8123/" -o $old .
+          Pop-Location
+          $data = "$env:LOCALAPPDATA\LogUnico"
+          '{"updCheck":true,"updAuto":true}' | Set-Content "$data\settings.json"
+          Start-Process $old
+          Start-Sleep 45
+          $u = (Get-Content "$data\istanza.url").Trim()
+          $s = Invoke-RestMethod "$($u.Split("?")[0])api/state" -Headers @{ "X-Token" = $u.Split("=")[1] }
+          "running version: $($s.version)  error: $($s.upd.err)"
+          Get-ChildItem build\old, "$data\aggiornamento" -Recurse | Format-Table FullName, Length
+          $w = @(Get-Process | Where-Object { $_.MainWindowTitle -like "*Log Unico*" })
+          if ($s.version -ne $v) { throw "not updated" }
+          if (@(Get-Process "Log Unico").Count -ne 1) { throw "old copy still running" }
+          if (Test-Path "$old.precedente") { throw "old file left behind" }
+          if (-not (Test-Path "$data\aggiornamento\precedente\Log Unico.exe")) { throw "no backup of the old version" }
+          if ($w.Count -ne 1) { throw "windows: $($w.Count)" }
+          $w[0].CloseMainWindow() | Out-Null
+          Start-Sleep 15
+          if (Get-Process "Log Unico" -ErrorAction SilentlyContinue) { throw "still running after closing the window" }
+          "updated, reopened and closed correctly"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -61,8 +93,33 @@ jobs:
       - run: |
           bash compila.sh
           codesign --verify --deep --strict "build/Log Unico.app"
-          V=$(sed -n 's/^const appVersion = "\(.*\)"/\1/p' engine/main.go)
+          V=$(sed -n 's/^var appVersion = "\(.*\)"/\1/p' engine/main.go)
           ditto -c -k --norsrc --keepParent "build/Log Unico.app" "build/LogUnico-$V-macOS-arm64.zip"
+      - name: An old version updates itself
+        run: |
+          Z=$(ls build/*macOS-arm64.zip); N=$(basename "$Z"); V=$(echo "$N" | cut -d- -f2)
+          mkdir build/srv; cp "$Z" build/srv/
+          echo "{\"tag_name\":\"v$V\",\"body\":\"test\",\"assets\":[{\"name\":\"$N\",\"browser_download_url\":\"http://127.0.0.1:8123/$N\",\"size\":$(stat -f %z "$Z"),\"digest\":\"sha256:$(shasum -a 256 "$Z" | cut -d' ' -f1)\"}]}" > build/srv/latest.json
+          python3 -m http.server 8123 --bind 127.0.0.1 --directory build/srv >/dev/null 2>&1 &
+          APP="/Applications/Log Unico.app"
+          ditto "build/Log Unico.app" "$APP"
+          (cd engine && go build -ldflags "-X main.appVersion=0.0.1 -X main.updateAPI=http://127.0.0.1:8123/latest.json -X main.updateFiles=http://127.0.0.1:8123/" -o "$APP/Contents/MacOS/logunico-engine" .)
+          plutil -replace CFBundleShortVersionString -string 0.0.1 "$APP/Contents/Info.plist"
+          codesign --force --sign - "$APP/Contents/MacOS/logunico-engine"; codesign --force --sign - "$APP"
+          D="$HOME/Library/Application Support/LogUnico"; mkdir -p "$D"
+          echo '{"updCheck":true,"updAuto":true,"mldxPath":"","outDir":"/tmp/logunico"}' > "$D/settings.json"
+          open "$APP"; sleep 3; OLD=$(pgrep -x LogUnico); echo "old pid: $OLD"; test -n "$OLD"
+          sleep 40
+          ls -la /Applications | grep -i unico; find "$D/aggiornamento" -maxdepth 3; ps ax | grep -i unico | grep -v grep
+          NEW=$(pgrep -x LogUnico); echo "new pid: $NEW"
+          test "$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")" = "$V"
+          cmp "$APP/Contents/MacOS/logunico-engine" "build/Log Unico.app/Contents/MacOS/logunico-engine"
+          test -n "$NEW" && test "$NEW" != "$OLD"
+          test "$(pgrep -x logunico-engine | wc -l)" -eq 1
+          test -d "$D/aggiornamento/precedente/Log Unico.app"
+          test ! -e "/Applications/.LogUnico-precedente.app"
+          codesign --verify --deep --strict "$APP"
+          echo "updated and reopened correctly"
       - uses: actions/upload-artifact@v4
         with:
           name: macos

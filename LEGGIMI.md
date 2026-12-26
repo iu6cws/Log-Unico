@@ -4,7 +4,7 @@ App per Mac (Apple Silicon) e per Windows 10/11 che legge i tuoi log da più sor
 
 ## Installazione su Windows
 
-Scarica `LogUnico-1.4.0-Windows-x64.zip` dalla pagina Releases di GitHub, estrai la cartella e apri `Log Unico.exe`. Non c'è niente da installare: la finestra usa Microsoft Edge (o Chrome).
+Scarica `LogUnico-1.5.0-Windows-x64.zip` dalla pagina Releases di GitHub, estrai la cartella e apri `Log Unico.exe`. Non c'è niente da installare: la finestra usa Microsoft Edge (o Chrome).
 
 - Se compare SmartScreen, scegli "Ulteriori informazioni" e poi "Esegui comunque": il programma non è firmato.
 - Se il firewall lo chiede, consenti le reti private, altrimenti l'UDP non riceve.
@@ -62,6 +62,16 @@ Poi trascina "Log Unico.app" in Applicazioni. Se manca la cartella `motore`, ser
 - **UDP**: manda i QSO mostrati nell'elenco a un indirizzo o a un gruppo multicast (per esempio 224.0.0.1). UDP non dà conferma di ricezione.
 
 Le password stanno nel Portachiavi. I dati di lavoro stanno in `~/Library/Application Support/LogUnico`.
+
+## Aggiornamenti
+
+- Una volta al giorno l'app controlla se su GitHub c'è una versione nuova e mostra un avviso in alto. Si può controllare anche da Impostazioni o, su Mac, dal menu Log Unico.
+- Con "Aggiorna" scarica la versione nuova, ne verifica l'impronta SHA-256, la installa e si riapre. Mai durante un invio.
+- In Impostazioni puoi farla installare da sola quando apri l'app, oppure spegnere il controllo.
+- La versione precedente resta nella cartella dati, in `aggiornamento/precedente`.
+- Dalla 1.4.0 o più vecchia bisogna installare la 1.5.0 a mano, una volta sola.
+
+Per pubblicare una versione: crea su GitHub la Release `vX.Y.Z` con `LogUnico-X.Y.Z-Windows-x64.zip` e `LogUnico-X.Y.Z-macOS-arm64.zip`. I nomi devono essere esattamente questi.
 
 ## Modificare il motore
 

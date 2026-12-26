@@ -15,7 +15,11 @@ import (
 	"time"
 )
 
-const appVersion = "1.4.0"
+// Variabile e non costante solo per le prove automatiche dell'aggiornamento.
+var appVersion = "1.5.0"
+
+// resumeEnv passa indirizzo e chiave alla versione nuova dopo un aggiornamento (Windows).
+const resumeEnv = "LOGUNICO_RIPRENDI"
 
 //go:embed web
 var webFS embed.FS
@@ -31,8 +35,13 @@ func main() {
 		os.Exit(1)
 	}
 	window := ownWindow && !*child && !*noWindow
+	resume := strings.Fields(os.Getenv(resumeEnv))
+	os.Unsetenv(resumeEnv)
+	if len(resume) != 2 || !strings.HasPrefix(resume[0], "127.0.0.1:") || len(resume[1]) != 48 {
+		resume = nil
+	}
 	inst := filepath.Join(dir, "istanza.url")
-	if window {
+	if window && resume == nil {
 		if u := running(inst); u != "" { // già aperta: basta mostrarla
 			showWindow(u, dir)
 			return
@@ -42,7 +51,15 @@ func main() {
 	b := make([]byte, 24)
 	rand.Read(b)
 	a.token = hex.EncodeToString(b)
-	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	addr := "127.0.0.1:0"
+	if resume != nil {
+		addr, a.token = resume[0], resume[1]
+	}
+	ln, err := net.Listen("tcp4", addr)
+	for i := 0; err != nil && resume != nil && i < 75; i++ { // la versione vecchia si sta chiudendo
+		time.Sleep(200 * time.Millisecond)
+		ln, err = net.Listen("tcp4", addr)
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -61,6 +78,8 @@ func main() {
 		a.boot()
 		a.syncLoop()
 	}()
+	go cleanUpdate(dir)
+	go a.updateLoop(10 * time.Second)
 	if window {
 		os.WriteFile(inst, []byte(url), 0o600)
 		go func() {
@@ -68,7 +87,9 @@ func main() {
 			os.Remove(inst)
 			os.Exit(0)
 		}()
-		go showWindow(url, dir)
+		if resume == nil {
+			go showWindow(url, dir)
+		}
 	}
 	http.Serve(ln, a.handler())
 }
@@ -108,7 +129,7 @@ func (a *app) waitClosed(step time.Duration) {
 			continue
 		}
 		a.mu.Lock()
-		busy := a.job != nil && a.job.Busy
+		busy := (a.job != nil && a.job.Busy) || a.upd.Busy
 		a.mu.Unlock()
 		if busy {
 			quiet = 0

@@ -18,6 +18,7 @@
 - **Try with one** – send a single QSO first, or just save the missing ones to a file.
 - **Smart merging** – same callsign, band and compatible mode within 5 minutes (adjustable) is the same QSO; other sources only fill in empty fields.
 - **Protected passwords** – in the macOS Keychain, or encrypted for your Windows user (DPAPI).
+- **Automatic updates** – it tells you when a new version is out and installs it with one click (or by itself, if you choose so).
 - **☕ Buy me a Coffee** button (Ko-fi).
 
 ## Sources and destinations
@@ -39,15 +40,21 @@ From the [Releases](../../releases) page.
 
 ### Windows 10 / 11 (64-bit)
 
-Download `LogUnico-1.4.0-Windows-x64.zip`, unzip it and open **Log Unico.exe**. There is nothing to install: the window uses Microsoft Edge (or Chrome).
+Download `LogUnico-1.5.0-Windows-x64.zip`, unzip it and open **Log Unico.exe**. There is nothing to install: the window uses Microsoft Edge (or Chrome).
 
 The program is not signed. If SmartScreen stops it, choose *More info → Run anyway*. When the firewall asks, allow private networks, otherwise UDP cannot receive QSOs. LoTW uploads need [TQSL](https://lotw.arrl.org/lotw-help/installation/).
 
 ### macOS 13+ (Apple Silicon)
 
-Download `LogUnico-1.4.0-macOS-arm64.zip`, unzip it and drag **Log Unico.app** to Applications.
+Download `LogUnico-1.5.0-macOS-arm64.zip`, unzip it and drag **Log Unico.app** to Applications.
 
 The app is not notarized. If macOS blocks it the first time, open *System Settings → Privacy & Security* and choose *Open Anyway*. Then allow access to the Documents folder, to the local network (for UDP) and to MacLoggerDX when asked.
+
+## Updates
+
+Once a day the app asks GitHub for the latest release of this repository. **Aggiorna** downloads it, checks its SHA-256 against the one published by GitHub, replaces the app and reopens it. The previous version is kept in the `aggiornamento/precedente` folder of the app data. Nothing is installed during an upload. You can turn the check off in *Impostazioni*.
+
+Versions up to 1.4.0 have no updater: install 1.5.0 by hand once.
 
 ## Build from source
 
