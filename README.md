@@ -2,6 +2,8 @@
 
 # Log Unico — one ADIF log from all your ham radio logs (macOS and Windows)
 
+▶️ **Video:** [Log Unico on YouTube](https://youtu.be/6mtiPuiszY0)
+
 **Reads your logs from MacLoggerDX (Mac) or Log4OM 2 (Windows), WSJT-X, UDP, ADIF files, QRZ.com, LoTW and eQSL, merges them into a single ADI file without duplicates, and sends each log the QSOs it is missing.**
 
 ✨ **Made with AI Claude by IU6CWS** · 🇬🇧 🇮🇹 English and Italian interface ([istruzioni in italiano](LEGGIMI.md))
